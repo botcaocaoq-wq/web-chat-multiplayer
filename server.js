@@ -4,65 +4,60 @@ const fs = require('fs');
 const app = express();
 const http = require('http').createServer(app);
 const io = require('socket.io')(http, {
-    maxHttpBufferSize: 15e6 // Cho phép gửi file/ảnh/video/audio tối đa 15MB
+    maxHttpBufferSize: 15e6
 });
 
-// Cấu trúc phẳng: Tất cả file nằm ngang hàng nhau ngoài cùng
 const PUBLIC_DIR = __dirname;
 const DB_FILE = path.join(__dirname, 'database.json');
 
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(PUBLIC_DIR));
 
-// Mở cổng đầu tiên là wold.html
 app.get('/', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'wold.html'));
 });
 
-// Tự động chuyển hướng các đường dẫn /chatall/... về đúng file nằm ở ngoài cùng
 app.get('/chatall/:file', (req, res) => {
-    const filePath = path.join(PUBLIC_DIR, req.params.file);
-    if (fs.existsSync(filePath)) {
-        res.sendFile(filePath);
-    } else {
-        res.status(404).send('Không tìm thấy file: ' + req.params.file);
-    }
+    res.sendFile(path.join(PUBLIC_DIR, req.params.file));
 });
 
-// --- HỆ THỐNG LƯU TRỮ DỮ LIỆU VĨNH VIỄN (database.json) ---
 let db = {
-    users: {},   // { username: { password, avatar, friends: [], requests: [] } }
-    groups: {}   // { groupId: { id, name, admin, members: [] } }
+    users: {},
+    groups: {},
+    privateHistory: {}
 };
 
 function loadDB() {
     try {
         if (fs.existsSync(DB_FILE)) {
-            db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+            const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+            db.users = parsed.users || {};
+            db.groups = parsed.groups || {};
+            db.privateHistory = parsed.privateHistory || {};
+            for (let u in db.users) {
+                if (!db.users[u].unread) db.users[u].unread = [];
+            }
         } else {
             saveDB();
         }
-    } catch (e) { console.error('Lỗi đọc DB:', e); }
+    } catch (e) { console.error('Loi doc DB:', e); }
 }
 
 function saveDB() {
     try {
         fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
-    } catch (e) { console.error('Lỗi lưu DB:', e); }
+    } catch (e) { console.error('Loi luu DB:', e); }
 }
 loadDB();
 
-// --- DỮ LIỆU TẠM TRÊN RAM ---
-let worldMessages = [];          // Tin nhắn phòng chat tổng
-let onlineUsers = {};            // { socketId: username }
-let userSockets = {};            // { username: socketId }
+let worldMessages = [];
+let onlineUsers = {};
+let userSockets = {};
 
-// Tự động dọn dẹp tin nhắn phòng chat tổng sau mỗi 20 phút (1.200.000 ms)
 setInterval(() => {
     worldMessages = [];
     io.to('room_world').emit('world:clear');
-    console.log('Hệ thống: Đã dọn sạch tin nhắn Chat World sau 20 phút.');
-}, 1200000);
+}, 1800000);
 
 function broadcastOnlineList() {
     const onlineList = Object.keys(userSockets);
@@ -72,37 +67,36 @@ function broadcastOnlineList() {
     });
 }
 
-// --- XỬ LÝ KẾT NỐI SOCKET.IO ---
 io.on('connection', (socket) => {
     broadcastOnlineList();
 
-    // 1. TẠO TÀI KHOẢN (Chống trùng tên)
     socket.on('auth:register', (data, cb) => {
         const username = (data.username || '').trim().toLowerCase();
         const password = data.password || '';
         const avatar = data.avatar || '';
 
-        if (!username || !password) return cb({ success: false, msg: 'Vui lòng nhập đủ tên và mật khẩu!' });
-        if (db.users[username]) return cb({ success: false, msg: 'Tên tài khoản này đã tồn tại!' });
+        if (!username || !password) return cb({ success: false, msg: 'Vui long nhap du ten va mat khau!' });
+        if (db.users[username]) return cb({ success: false, msg: 'Ten tai khoan nay da ton tai!' });
 
         db.users[username] = {
             password: password,
             avatar: avatar,
             friends: [],
-            requests: []
+            requests: [],
+            unread: []
         };
         saveDB();
         dangNhapThanhCong(socket, username, cb);
     });
 
-    // 2. ĐĂNG NHẬP
     socket.on('auth:login', (data, cb) => {
         const username = (data.username || '').trim().toLowerCase();
         const password = data.password || '';
 
-        if (!db.users[username]) return cb({ success: false, msg: 'Tài khoản không tồn tại!' });
-        if (db.users[username].password !== password) return cb({ success: false, msg: 'Sai mật khẩu!' });
+        if (!db.users[username]) return cb({ success: false, msg: 'Tai khoan khong ton tai!' });
+        if (db.users[username].password !== password) return cb({ success: false, msg: 'Sai mat khau!' });
 
+        if (!db.users[username].unread) db.users[username].unread = [];
         dangNhapThanhCong(socket, username, cb);
     });
 
@@ -117,23 +111,23 @@ io.on('connection', (socket) => {
                 username: username,
                 avatar: db.users[username].avatar,
                 friends: db.users[username].friends,
-                requests: db.users[username].requests
+                requests: db.users[username].requests,
+                unread: db.users[username].unread
             }
         });
         broadcastOnlineList();
     }
 
-    // 3. CẬP NHẬT TÀI KHOẢN (acc.html)
     socket.on('acc:update', (data, cb) => {
         const oldName = onlineUsers[socket.id];
-        if (!oldName || !db.users[oldName]) return cb({ success: false, msg: 'Lỗi phiên đăng nhập!' });
+        if (!oldName || !db.users[oldName]) return cb({ success: false, msg: 'Loi phien dang nhap!' });
 
         const newName = (data.newName || oldName).trim().toLowerCase();
         const newPass = data.newPass || db.users[oldName].password;
         const newAvatar = data.newAvatar !== undefined ? data.newAvatar : db.users[oldName].avatar;
 
         if (newName !== oldName && db.users[newName]) {
-            return cb({ success: false, msg: 'Tên mới đã có người sử dụng!' });
+            return cb({ success: false, msg: 'Ten moi da co nguoi su dung!' });
         }
 
         const userData = { ...db.users[oldName], password: newPass, avatar: newAvatar };
@@ -149,6 +143,9 @@ io.on('connection', (socket) => {
             for (let u in db.users) {
                 db.users[u].friends = db.users[u].friends.map(f => f === oldName ? newName : f);
                 db.users[u].requests = db.users[u].requests.map(r => r === oldName ? newName : r);
+                if (db.users[u].unread) {
+                    db.users[u].unread = db.users[u].unread.map(item => item.from === oldName ? { ...item, from: newName } : item);
+                }
             }
             for (let gId in db.groups) {
                 if (db.groups[gId].admin === oldName) db.groups[gId].admin = newName;
@@ -160,13 +157,21 @@ io.on('connection', (socket) => {
 
         saveDB();
         broadcastOnlineList();
-        cb({ success: true, user: { username: newName, avatar: newAvatar, friends: userData.friends, requests: userData.requests } });
+        cb({
+            success: true,
+            user: {
+                username: newName,
+                avatar: newAvatar,
+                friends: userData.friends,
+                requests: userData.requests,
+                unread: userData.unread || []
+            }
+        });
     });
 
-    // 4. LẤY DANH SÁCH NGƯỜI CHƠI & BẠN BÈ
     socket.on('menu:get_data', (cb) => {
         const me = onlineUsers[socket.id];
-        if (!me) return;
+        if (!me || !db.users[me]) return;
         const allPlayers = Object.keys(db.users).map(u => ({
             username: u,
             avatar: db.users[u].avatar,
@@ -180,15 +185,27 @@ io.on('connection', (socket) => {
             players: allPlayers,
             friends: db.users[me].friends,
             requests: db.users[me].requests,
+            unread: db.users[me].unread || [],
             groups: myGroups
         });
     });
 
-    // 5. KẾT BẠN & CHUÔNG THÔNG BÁO
+    socket.on('notify:clear_unread', (fromUser, cb) => {
+        const me = onlineUsers[socket.id];
+        if (!me || !db.users[me]) return;
+        if (fromUser) {
+            db.users[me].unread = (db.users[me].unread || []).filter(u => u.from !== fromUser);
+        } else {
+            db.users[me].unread = [];
+        }
+        saveDB();
+        if (cb) cb({ success: true, unread: db.users[me].unread });
+    });
+
     socket.on('friend:send_request', (targetUser, cb) => {
         const me = onlineUsers[socket.id];
         if (!me || !db.users[targetUser] || me === targetUser) return;
-        if (db.users[me].friends.includes(targetUser)) return cb && cb({ msg: 'Đã là bạn bè!' });
+        if (db.users[me].friends.includes(targetUser)) return cb && cb({ msg: 'Da la ban be!' });
         if (!db.users[targetUser].requests.includes(me)) {
             db.users[targetUser].requests.push(me);
             saveDB();
@@ -214,7 +231,6 @@ io.on('connection', (socket) => {
         if (cb) cb({ success: true, friends: db.users[me].friends, requests: db.users[me].requests });
     });
 
-    // 6. QUẢN LÝ GROUP CHAT
     socket.on('group:create', (data, cb) => {
         const me = onlineUsers[socket.id];
         if (!me) return;
@@ -223,7 +239,7 @@ io.on('connection', (socket) => {
 
         db.groups[groupId] = {
             id: groupId,
-            name: data.name || 'Nhóm của ' + me,
+            name: data.name || 'Nhom cua ' + me,
             admin: me,
             members: members
         };
@@ -238,7 +254,7 @@ io.on('connection', (socket) => {
     socket.on('group:admin_action', (data, cb) => {
         const me = onlineUsers[socket.id];
         const grp = db.groups[data.groupId];
-        if (!grp || grp.admin !== me) return cb({ success: false, msg: 'Bạn không phải Admin!' });
+        if (!grp || grp.admin !== me) return cb({ success: false, msg: 'Ban khong phai Admin!' });
 
         if (data.action === 'kick') {
             grp.members = grp.members.filter(m => m !== data.targetUser);
@@ -259,12 +275,23 @@ io.on('connection', (socket) => {
         cb({ success: true, group: grp });
     });
 
-    // 7. THAM GIA PHÒNG & GỬI TIN NHẮN (World, Private 1-1, Group)
     socket.on('room:join', (roomId) => {
         socket.join(roomId);
         if (roomId === 'room_world') {
             socket.emit('world:history', worldMessages);
+        } else if (roomId.startsWith('private_')) {
+            const history = db.privateHistory[roomId] || [];
+            socket.emit('private:history', history);
+            const me = onlineUsers[socket.id];
+            if (me && db.users[me] && db.users[me].unread) {
+                db.users[me].unread = db.users[me].unread.filter(u => u.roomId !== roomId);
+                saveDB();
+            }
         }
+        socket.to(roomId).emit('room:user_joined', {
+            socketId: socket.id,
+            username: onlineUsers[socket.id]
+        });
     });
 
     socket.on('room:leave', (roomId) => {
@@ -288,6 +315,24 @@ io.on('connection', (socket) => {
 
         if (data.roomId === 'room_world') {
             worldMessages.push(msgObj);
+        } else if (data.roomId.startsWith('private_')) {
+            if (!db.privateHistory[data.roomId]) db.privateHistory[data.roomId] = [];
+            db.privateHistory[data.roomId].push(msgObj);
+            if (db.privateHistory[data.roomId].length > 50) {
+                db.privateHistory[data.roomId] = db.privateHistory[data.roomId].slice(-50);
+            }
+
+            if (data.toUser && db.users[data.toUser]) {
+                if (!db.users[data.toUser].unread) db.users[data.toUser].unread = [];
+                db.users[data.toUser].unread.push({
+                    from: me,
+                    avatar: msgObj.avatar,
+                    text: msgObj.text || '[Da gui tep dinh kem]',
+                    roomId: data.roomId,
+                    time: msgObj.time
+                });
+            }
+            saveDB();
         }
 
         io.to(data.roomId).emit('chat:receive_message', msgObj);
@@ -296,18 +341,39 @@ io.on('connection', (socket) => {
             io.to('user_' + data.toUser).emit('notify:push_msg', {
                 from: me,
                 avatar: msgObj.avatar,
-                text: msgObj.text || '[Đã gửi tệp đính kèm]',
-                roomId: data.roomId
+                text: msgObj.text || '[Da gui tep dinh kem]',
+                roomId: data.roomId,
+                time: msgObj.time
             });
         }
     });
 
     socket.on('chat:clear_room', (roomId) => {
-        if (roomId === 'room_world') worldMessages = [];
+        if (roomId === 'room_world') {
+            worldMessages = [];
+        } else if (roomId.startsWith('private_')) {
+            db.privateHistory[roomId] = [];
+            saveDB();
+        }
         io.to(roomId).emit('chat:room_cleared');
     });
 
-    // 8. TRUNG CHUYỂN WEBRTC (Camera, Mic, Chia sẻ màn hình + âm thanh)
+    socket.on('call:request', (data) => {
+        socket.to(data.roomId).emit('call:incoming_request', {
+            fromSocketId: socket.id,
+            fromUser: onlineUsers[socket.id],
+            callType: data.callType
+        });
+    });
+
+    socket.on('call:response', (data) => {
+        io.to(data.toSocketId).emit('call:response_result', {
+            fromSocketId: socket.id,
+            fromUser: onlineUsers[socket.id],
+            accepted: data.accepted
+        });
+    });
+
     socket.on('webrtc:signal', (data) => {
         if (data.toSocketId) {
             io.to(data.toSocketId).emit('webrtc:signal', {
@@ -326,7 +392,6 @@ io.on('connection', (socket) => {
         }
     });
 
-    // 9. ĐĂNG XUẤT & NGẮT KẾT NỐI
     socket.on('auth:logout', () => {
         const me = onlineUsers[socket.id];
         if (me) {
@@ -348,4 +413,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-http.listen(PORT, () => console.log(`[Server] Hệ thống đang chạy tại cổng ${PORT}`));
+http.listen(PORT, () => console.log(`[Server] He thong dang chay tai cong ${PORT}`));

@@ -23,14 +23,20 @@
     }
 
     #bell-dropdown {
-        position: absolute; top: 65px; right: 20px; width: 300px; background: #2b2d31;
-        border: 1px solid #1e1f22; border-radius: 10px; padding: 15px; z-index: 500;
+        position: absolute; top: 65px; right: 20px; width: 320px; max-height: 400px; overflow-y: auto;
+        background: #2b2d31; border: 1px solid #1e1f22; border-radius: 10px; padding: 15px; z-index: 500;
         box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: none;
     }
+    .bell-section-title { font-size: 12px; color: #949ba4; text-transform: uppercase; margin: 8px 0 4px 0; font-weight: bold; }
     .req-item {
         display: flex; justify-content: space-between; align-items: center;
-        padding: 8px 0; border-bottom: 1px solid #383a40;
+        padding: 8px 0; border-bottom: 1px solid #383a40; gap: 8px;
     }
+    .unread-item {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 8px; background: #1e1f22; border-radius: 6px; margin-bottom: 6px; cursor: pointer;
+    }
+    .unread-item:hover { background: #383a40; }
     .btn-accept { background: #23a559; color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
 
     .menu-center {
@@ -82,14 +88,17 @@
     </div>
 
     <div id="bell-dropdown">
-        <h4 style="color:#fff; margin-bottom:10px;">Lời mời kết bạn</h4>
-        <div id="bell-list"><span style="font-size:13px; color:#949ba4;">Không có lời mời nào.</span></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h4 style="color:#fff;">Thông báo</h4>
+            <button onclick="xoaTatCaTinChuaDoc()" style="background:none; border:none; color:#fa777c; font-size:12px; cursor:pointer;">Xóa tin chưa đọc</button>
+        </div>
+        <div id="bell-content"><span style="font-size:13px; color:#949ba4;">Không có thông báo mới.</span></div>
     </div>
 
     <div class="menu-center">
         <h2 style="color:#fff;">Sảnh Chính</h2>
         <div class="menu-grid">
-            <button class="menu-card-btn" onclick="window.App.loadPage('/chatall/woldchat.html')">
+            <button class="menu-card-btn" onclick="window.App.loadPage('/woldchat.html')">
                 <span style="font-size:28px;">🌍</span>
                 <span>Chat World</span>
                 <small style="color:#949ba4; font-weight:normal;">Chat chung toàn server</small>
@@ -101,7 +110,7 @@
                 <small style="color:#949ba4; font-weight:normal;">Kết bạn & Chat riêng 1-1</small>
             </button>
 
-            <button class="menu-card-btn" onclick="window.App.loadPage('/chatall/groupchat.html')">
+            <button class="menu-card-btn" onclick="window.App.loadPage('/groupchat.html')">
                 <span style="font-size:28px;">🛡️</span>
                 <span>Lập Nhóm (Group)</span>
                 <small style="color:#949ba4; font-weight:normal;">Tạo phòng nhóm & Admin</small>
@@ -136,14 +145,27 @@
             av.src = u.avatar;
             av.style.display = 'block';
         }
-        capNhatChuong(u.requests || []);
+        if (!window.App.user.unread) window.App.user.unread = [];
+        capNhatChuong();
+
+        window.App.socket.emit('menu:get_data', (data) => {
+            window.App.user.friends = data.friends || [];
+            window.App.user.requests = data.requests || [];
+            window.App.user.unread = data.unread || [];
+            capNhatChuong();
+        });
 
         window.App.socket.off('notify:bell');
         window.App.socket.on('notify:bell', (data) => {
-            if (!window.App.user.requests.includes(data.from)) {
-                window.App.user.requests.push(data.from);
-                capNhatChuong(window.App.user.requests);
-                window.App.pushDesktopNotify('Lời mời kết bạn mới!', `${data.from} muốn kết bạn với bạn.`, data.avatar);
+            if (data.type === 'friend_req') {
+                if (!window.App.user.requests.includes(data.from)) {
+                    window.App.user.requests.push(data.from);
+                    capNhatChuong();
+                    window.App.pushDesktopNotify('Lời mời kết bạn mới!', `${data.from} muốn kết bạn với bạn.`, data.avatar);
+                }
+            } else if (data.type === 'unread_msg') {
+                window.App.user.unread.push({ from: data.from, text: data.text, time: data.time });
+                capNhatChuong();
             }
         });
 
@@ -158,27 +180,68 @@
         });
     })();
 
-    function capNhatChuong(requests) {
+    function capNhatChuong() {
+        const requests = window.App.user.requests || [];
+        const unread = window.App.user.unread || [];
+        const total = requests.length + unread.length;
         const badge = document.getElementById('bell-count');
-        const list = document.getElementById('bell-list');
-        if (requests.length > 0) {
-            badge.innerText = requests.length;
+        const content = document.getElementById('bell-content');
+
+        if (total > 0) {
+            badge.innerText = total;
             badge.style.display = 'inline-block';
-            list.innerHTML = requests.map(name => `
-                <div class="req-item">
-                    <span style="color:#fff; font-weight:bold;">${name}</span>
-                    <button class="btn-accept" onclick="dongYKetBan('${name}')">Đồng ý</button>
-                </div>
-            `).join('');
+            let html = '';
+
+            if (requests.length > 0) {
+                html += '<div class="bell-section-title">Lời mời kết bạn</div>';
+                html += requests.map(name => `
+                    <div class="req-item">
+                        <span style="color:#fff; font-weight:bold;">${name}</span>
+                        <button class="btn-accept" onclick="dongYKetBan('${name}')">Đồng ý</button>
+                    </div>
+                `).join('');
+            }
+
+            if (unread.length > 0) {
+                html += '<div class="bell-section-title">Tin nhắn chưa đọc (Bấm để xem)</div>';
+                html += unread.map(m => `
+                    <div class="unread-item" onclick="xemTinNhanChuaDoc('${m.from}')">
+                        <div style="overflow:hidden;">
+                            <div style="color:#fff; font-weight:bold; font-size:13px;">💬 ${m.from} <span style="font-size:11px; color:#949ba4;">(${m.time || ''})</span></div>
+                            <div style="color:#dbdee1; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${m.text}</div>
+                        </div>
+                        <span style="color:#5865f2; font-size:12px; font-weight:bold;">Mở →</span>
+                    </div>
+                `).join('');
+            }
+
+            content.innerHTML = html;
         } else {
             badge.style.display = 'none';
-            list.innerHTML = '<span style="font-size:13px; color:#949ba4;">Không có lời mời nào.</span>';
+            content.innerHTML = '<span style="font-size:13px; color:#949ba4;">Không có thông báo mới.</span>';
         }
     }
 
     function toggleBell() {
         const dd = document.getElementById('bell-dropdown');
-        dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+        const isOpening = dd.style.display !== 'block';
+        dd.style.display = isOpening ? 'block' : 'none';
+        if (!isOpening && window.App.user.unread && window.App.user.unread.length > 0) {
+            xoaTatCaTinChuaDoc();
+        }
+    }
+
+    function xemTinNhanChuaDoc(fromUser) {
+        window.App.user.unread = (window.App.user.unread || []).filter(m => m.from !== fromUser);
+        window.App.socket.emit('notify:clear_unread', fromUser);
+        capNhatChuong();
+        vaoChatRieng(fromUser, '');
+    }
+
+    function xoaTatCaTinChuaDoc() {
+        window.App.user.unread = [];
+        window.App.socket.emit('notify:clear_unread', null);
+        capNhatChuong();
     }
 
     function dongYKetBan(fromUser) {
@@ -186,7 +249,7 @@
             if (res.success) {
                 window.App.user.friends = res.friends;
                 window.App.user.requests = res.requests;
-                capNhatChuong(res.requests);
+                capNhatChuong();
             }
         });
     }
@@ -241,7 +304,7 @@
 
     function vaoChatRieng(friendName, friendAvatar) {
         window.App.targetFriend = { username: friendName, avatar: friendAvatar };
-        window.App.loadPage('/chatall/chatfriend.html');
+        window.App.loadPage('/chatfriend.html');
     }
 
     function dangXuat() {
