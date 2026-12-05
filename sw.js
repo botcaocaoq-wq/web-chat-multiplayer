@@ -1,29 +1,49 @@
-self.addEventListener('push', function(event) {
+self.addEventListener('install', (event) => {
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(self.clients.claim());
+});
+
+// 1. NHẬN THÔNG BÁO TRỰC TIẾP TỪ HỆ THỐNG (wold.html / menu.html)
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
+        const { title, body, icon } = event.data.payload;
+        self.registration.showNotification(title, {
+            body: body,
+            icon: icon || 'https://flaticon.com',
+            badge: icon || 'https://flaticon.com',
+            vibrate: [200, 100, 200]
+        });
+    }
+});
+
+// 2. DỰ PHÒNG CHO WEB PUSH TỪ SERVER (Nếu sau này bạn dùng web-push)
+self.addEventListener('push', (event) => {
     if (event.data) {
         try {
             const data = event.data.json();
-            const options = {
-                body: data.body,
-                icon: '/icon.png',
-                badge: '/icon.png',
-                data: { url: '/' }
-            };
             event.waitUntil(
-                self.registration.showNotification(data.title, options)
+                self.registration.showNotification(data.title || 'Tin nhắn mới', {
+                    body: data.body || '',
+                    icon: data.icon || 'https://flaticon.com',
+                    data: { url: '/' }
+                })
             );
         } catch (e) { console.error(e); }
     }
 });
 
-self.addEventListener('notificationclick', function(event) {
+// 3. BẤM VÀO THÔNG BÁO -> QUAY LẠI ĐÚNG 1 TAB DUY NHẤT (Không mở tab mới)
+self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     event.waitUntil(
-        clients.matchAll({ type: 'window' }).then(function(clientList) {
-            for (var i = 0; i < clientList.length; i++) {
-                var client = clientList[i];
-                if (client.url === '/' && 'focus' in client) return client.focus();
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+            if (clientList.length > 0) {
+                return clientList[0].focus(); // Focus thẳng vào tab đang mở
             }
-            if (clients.openWindow) return clients.openWindow('/');
+            return self.clients.openWindow('/');
         })
     );
 });

@@ -1,0 +1,74 @@
+<style>
+    .acc-card {
+        background: #2b2d31; padding: 30px; border-radius: 16px; width: 380px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 15px; align-items: center;
+    }
+    .acc-avatar-box {
+        width: 100px; height: 100px; border-radius: 50%; background: #383a40;
+        border: 3px solid #5865f2; overflow: hidden; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    }
+    .acc-avatar-box img { width: 100%; height: 100%; object-fit: cover; }
+    .acc-input {
+        width: 100%; padding: 11px; border-radius: 8px; border: none; background: #1e1f22; color: #fff; outline: none;
+    }
+    .acc-btns { display: flex; gap: 10px; width: 100%; margin-top: 5px; }
+    .acc-btn { flex: 1; padding: 11px; border: none; border-radius: 8px; font-weight: bold; color: #fff; cursor: pointer; }
+</style>
+
+<div class="acc-card">
+    <h2 style="color:#fff;">Cài đặt Tài khoản</h2>
+    <div class="acc-avatar-box" onclick="document.getElementById('acc-new-avatar').click()" title="Bấm để đổi Avatar mới">
+        <img id="acc-preview" src="" alt="Avatar">
+    </div>
+    <input type="file" id="acc-new-avatar" accept="image/*" style="display:none" onchange="doiAvatarMoi(event)">
+
+    <div style="width:100%; text-align:left; font-size:12px; color:#949ba4;">Tên hiển thị mới:</div>
+    <input type="text" id="acc-new-name" class="acc-input">
+
+    <div style="width:100%; text-align:left; font-size:12px; color:#949ba4;">Mật khẩu mới (để trống nếu không đổi):</div>
+    <input type="password" id="acc-new-pass" class="acc-input" placeholder="Nhập mật khẩu mới...">
+
+    <div id="acc-status" style="font-size:13px; color:#23a559; min-height:18px;"></div>
+
+    <div class="acc-btns">
+        <button class="acc-btn" style="background:#4e5058;" onclick="window.App.loadPage('/menu.html')">← Quay lại</button>
+        <button class="acc-btn" style="background:#23a559;" onclick="luuThayDoiAcc()">Lưu thay đổi</button>
+    </div>
+</div>
+
+<script>
+    let tempAvatar = window.App.user.avatar;
+    (function initAcc() {
+        document.getElementById('acc-new-name').value = window.App.user.username;
+        if (tempAvatar) document.getElementById('acc-preview').src = tempAvatar;
+    })();
+
+    async function doiAvatarMoi(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        tempAvatar = await window.App.compressImage(file, 128);
+        document.getElementById('acc-preview').src = tempAvatar;
+    }
+
+    function luuThayDoiAcc() {
+        const newName = document.getElementById('acc-new-name').value.trim();
+        const newPass = document.getElementById('acc-new-pass').value;
+        const st = document.getElementById('acc-status');
+
+        window.App.socket.emit('acc:update', { newName, newPass, newAvatar: tempAvatar }, (res) => {
+            if (res.success) {
+                window.App.user = res.user;
+                const saved = JSON.parse(localStorage.getItem('chat_saved_acc') || '{}');
+                localStorage.setItem('chat_saved_acc', JSON.stringify({
+                    username: res.user.username,
+                    password: newPass || saved.password
+                }));
+                st.style.color = '#23a559';
+                st.innerText = 'Đã cập nhật thành công!';
+            } else {
+                st.style.color = '#fa777c';
+                st.innerText = res.msg;
+            }
+        });
+    }
+</script>
