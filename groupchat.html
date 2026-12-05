@@ -1,0 +1,469 @@
+    .gc-wrapper { width: 100%; height: 100%; background: #313338; display: flex; flex-direction: column; }
+    .gc-header {
+        height: 56px; background: #2b2d31; padding: 0 16px; display: flex;
+        justify-content: space-between; align-items: center; border-bottom: 1px solid #1e1f22;
+    }
+    .btn-gc {
+        padding: 7px 12px; border: none; border-radius: 6px; font-weight: bold;
+        cursor: pointer; color: #fff; font-size: 12px; background: #383a40;
+    }
+    .btn-gc:hover { background: #4e5058; }
+    .btn-gc.active { background: #da373c; }
+
+    /* Giao diện sảnh tạo & chọn Group */
+    #gc-lobby { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; max-width: 700px; margin: 0 auto; width: 100%; }
+    .gc-card { background: #2b2d31; padding: 18px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .gc-input { padding: 10px; border-radius: 6px; border: none; background: #1e1f22; color: #fff; outline: none; width: 100%; }
+    .friend-select-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 140px; overflow-y: auto; }
+    .friend-chip {
+        background: #1e1f22; padding: 6px 12px; border-radius: 20px; font-size: 13px;
+        cursor: pointer; border: 1px solid #383a40; user-select: none;
+    }
+    .friend-chip.selected { background: #5865f2; border-color: #5865f2; color: #fff; font-weight: bold; }
+
+    .group-item-row {
+        display: flex; justify-content: space-between; align-items: center;
+        background: #1e1f22; padding: 12px 15px; border-radius: 8px;
+    }
+
+    /* Giao diện phòng chat Group */
+    #gc-room { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+    .gc-body { flex: 1; display: flex; overflow: hidden; }
+    .gc-chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 320px; }
+    .gc-media-pane {
+        display: none; flex: 1.5; background: #1e1f22; padding: 12px; gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        border-left: 1px solid #2b2d31; overflow-y: auto; align-content: center;
+    }
+    .video-card {
+        position: relative; background: #000; border-radius: 10px; overflow: hidden;
+        width: 100%; height: 220px; display: flex; justify-content: center; align-items: center;
+    }
+    .video-card video { width: 100%; height: 100%; object-fit: contain; }
+    .video-tag { position: absolute; bottom: 8px; left: 10px; background: rgba(0,0,0,0.65); color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+
+    #gc-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .msg-row { display: flex; gap: 10px; max-width: 82%; }
+    .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
+    .msg-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+    .msg-bubble { background: #2b2d31; padding: 10px 14px; border-radius: 10px; color: #dbdee1; word-break: break-word; }
+    .msg-row.me .msg-bubble { background: #5865f2; color: #fff; }
+    .msg-bubble a { color: #00a8fc; text-decoration: underline; }
+    .msg-media { max-width: 260px; max-height: 240px; border-radius: 8px; margin-top: 6px; display: block; }
+
+    .gc-footer { background: #2b2d31; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .gc-input-row { display: flex; gap: 8px; }
+    #gc-msg-input { flex: 1; padding: 11px 14px; border-radius: 8px; border: none; background: #383a40; color: #fff; outline: none; }
+
+    /* Modal Admin Server */
+    #admin-modal {
+        position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none;
+        justify-content: center; align-items: center; z-index: 700;
+    }
+    .admin-box { background: #2b2d31; width: 400px; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .admin-row { display: flex; justify-content: space-between; align-items: center; background: #1e1f22; padding: 8px 12px; border-radius: 6px; }
+</style>
+
+<div class="gc-wrapper">
+    <!-- HEADER CHUNG -->
+    <div class="gc-header">
+        <div style="display:flex; align-items:center; gap:10px; color:#fff; font-weight:bold;">
+            <button class="btn-gc" onclick="xuLyNutBackGroup()">← Quay lại</button>
+            <span id="gc-top-title">🛡️ Quản lý Nhóm (Group)</span>
+        </div>
+        <div id="gc-room-tools" style="display:none; gap:8px;">
+            <button id="btn-gc-admin" class="btn-gc" style="background:#f0b232; color:#000; display:none;" onclick="moMenuAdmin()">👑 Admin Server</button>
+            <button id="btn-gc-cam" class="btn-gc" onclick="gcBatTatCam()">📷 Camera</button>
+            <button id="btn-gc-screen" class="btn-gc" onclick="gcBatTatScreen()">🖥️ Chia sẻ màn hình</button>
+            <button class="btn-gc" style="background:#da373c;" onclick="gcXoaChat()">🗑️ Dọn lag</button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 1: SẢNH TẠO GROUP & DANH SÁCH GROUP ĐÃ TẠO -->
+    <div id="gc-lobby">
+        <div class="gc-card">
+            <h3 style="color:#fff;">Tạo Nhóm Mới</h3>
+            <input type="text" id="new-group-name" class="gc-input" placeholder="Nhập tên nhóm của bạn...">
+            <div style="font-size:12px; color:#949ba4;">Chọn bạn bè để mời vào nhóm:</div>
+            <div class="friend-select-list" id="gc-friend-chips"></div>
+            <button class="btn-gc" style="background:#23a559; padding:10px; font-size:14px;" onclick="taoGroupMoi()">+ Tạo Group & Vào Phòng</button>
+        </div>
+
+        <div class="gc-card">
+            <h3 style="color:#fff;">Danh sách Group của bạn</h3>
+            <div id="gc-saved-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 2: BÊN TRONG PHÒNG CHAT GROUP -->
+    <div id="gc-room">
+        <div class="gc-body">
+            <div class="gc-chat-pane">
+                <div id="gc-messages"></div>
+                <div class="gc-footer">
+                    <div id="gc-paste-bar" style="display:none; font-size:12px; color:#23a559;">
+                        🖼️ Đã dán 1 ảnh — Bấm Enter để gửi! <button onclick="gcHuyAnhDan()" style="color:#fa777c; background:none; border:none; cursor:pointer;">[Hủy]</button>
+                    </div>
+                    <div class="gc-input-row">
+                        <input type="text" id="gc-msg-input" placeholder="Nhắn tin vào nhóm hoặc dán ảnh (Ctrl+V)..." onkeypress="if(event.key==='Enter') guiTinGroup()">
+                        <button class="btn-gc" style="background:#5865f2; padding:0 18px;" onclick="guiTinGroup()">Gửi</button>
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn-gc" onclick="document.getElementById('gc-file-picker').click()">📎 Gửi Ảnh / GIF / Nhạc / Video</button>
+                        <button class="btn-gc" onclick="gcXoaChat()">🧹 Xóa khung chat</button>
+                        <input type="file" id="gc-file-picker" accept="image/*,audio/*,video/*" style="display:none" onchange="gcGuiFile(event)">
+                    </div>
+                </div>
+            </div>
+            <div class="gc-media-pane" id="gc-media-grid"></div>
+        </div>
+    </div>
+
+    <!-- MODAL ADMIN SERVER (KICK / MỜI THÊM BẠN) -->
+    <div id="admin-modal">
+        <div class="admin-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="color:#fff;">👑 Quản trị Admin Server</h3>
+                <button onclick="document.getElementById('admin-modal').style.display='none'" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer;">✖</button>
+            </div>
+            <div style="font-size:13px; color:#f0b232; font-weight:bold;">Thành viên trong nhóm (Kick):</div>
+            <div id="admin-member-list" style="display:flex; flex-direction:column; gap:6px; max-height:150px; overflow-y:auto;"></div>
+            
+            <div style="font-size:13px; color:#23a559; font-weight:bold; margin-top:8px;">Mời thêm bạn bè vào nhóm:</div>
+            <div id="admin-invite-list" style="display:flex; flex-direction:column; gap:6px; max-height:150px; overflow-y:auto;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let selectedInviteFriends = new Set();
+    let activeGroup = null;
+    let gcPastedImg = null;
+    let gcLocalStream = null;
+    let gcPeers = {};
+    const gcRtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+    (function initGroupPage() {
+        taiDuLieuSanhGroup();
+
+        document.getElementById('gc-msg-input').addEventListener('paste', async (e) => {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    gcPastedImg = await gcReadBase64(items[i].getAsFile());
+                    document.getElementById('gc-paste-bar').style.display = 'block';
+                }
+            }
+        });
+
+        window.App.socket.off('group:updated');
+        window.App.socket.on('group:updated', () => {
+            if (!activeGroup) taiDuLieuSanhGroup();
+        });
+
+        window.App.socket.off('group:room_info');
+        window.App.socket.on('group:room_info', (grp) => {
+            if (activeGroup && activeGroup.id === grp.id) {
+                activeGroup = grp;
+                if (document.getElementById('admin-modal').style.display === 'flex') moMenuAdmin();
+            }
+        });
+
+        window.App.socket.off('group:kicked');
+        window.App.socket.on('group:kicked', (data) => {
+            if (activeGroup && activeGroup.id === data.groupId) {
+                alert(`Bạn đã bị đuổi khỏi nhóm "${data.groupName}" hoặc nhóm đã bị xóa!`);
+                roiPhongGroupVeSanh();
+            } else {
+                taiDuLieuSanhGroup();
+            }
+        });
+
+        window.App.socket.off('chat:receive_message');
+        window.App.socket.on('chat:receive_message', (msg) => {
+            if (activeGroup && msg.roomId === activeGroup.id) gcVeTinNhan(msg);
+        });
+
+        window.App.socket.off('chat:room_cleared');
+        window.App.socket.on('chat:room_cleared', () => {
+            document.getElementById('gc-messages').innerHTML = '<div style="text-align:center; color:#949ba4; font-size:12px;">Khung chat nhóm đã được dọn sạch.</div>';
+        });
+
+        window.App.socket.off('webrtc:signal');
+        window.App.socket.on('webrtc:signal', async (data) => {
+            const fromId = data.fromSocketId;
+            if (data.type === 'offer') {
+                const pc = gcCreatePeer(fromId, data.fromUser);
+                await pc.setRemoteDescription(new RTCSessionDescription(data.signalData));
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                window.App.socket.emit('webrtc:signal', { toSocketId: fromId, signalData: answer, type: 'answer' });
+            } else if (data.type === 'answer' && gcPeers[fromId]) {
+                await gcPeers[fromId].setRemoteDescription(new RTCSessionDescription(data.signalData));
+            } else if (data.type === 'candidate' && gcPeers[fromId]) {
+                await gcPeers[fromId].addIceCandidate(new RTCIceCandidate(data.signalData));
+            } else if (data.type === 'stop') {
+                gcRemoveVideo(fromId);
+                if (gcPeers[fromId]) { gcPeers[fromId].close(); delete gcPeers[fromId]; }
+            }
+        });
+    })();
+
+    function taiDuLieuSanhGroup() {
+        window.App.socket.emit('menu:get_data', (data) => {
+            window.App.user.friends = data.friends;
+            // Render danh sách bạn bè để chọn mời
+            const chips = document.getElementById('gc-friend-chips');
+            chips.innerHTML = '';
+            if (data.friends.length === 0) {
+                chips.innerHTML = '<span style="font-size:12px; color:#949ba4;">Bạn chưa kết bạn với ai. Hãy kết bạn trước để mời vào nhóm!</span>';
+            } else {
+                data.friends.forEach(f => {
+                    const chip = document.createElement('div');
+                    chip.className = 'friend-chip' + (selectedInviteFriends.has(f) ? ' selected' : '');
+                    chip.innerText = `+ ${f}`;
+                    chip.onclick = () => {
+                        if (selectedInviteFriends.has(f)) { selectedInviteFriends.delete(f); chip.classList.remove('selected'); }
+                        else { selectedInviteFriends.add(f); chip.classList.add('selected'); }
+                    };
+                    chips.appendChild(chip);
+                });
+            }
+
+            // Render danh sách Group đã tạo
+            const list = document.getElementById('gc-saved-list');
+            list.innerHTML = '';
+            if (data.groups.length === 0) {
+                list.innerHTML = '<span style="font-size:13px; color:#949ba4;">Chưa có nhóm nào.</span>';
+            } else {
+                data.groups.forEach(g => {
+                    const isAdmin = g.admin === window.App.user.username;
+                    const row = document.createElement('div');
+                    row.className = 'group-item-row';
+                    row.innerHTML = `
+                        <div>
+                            <div style="color:#fff; font-weight:bold;">${g.name} ${isAdmin ? '👑' : ''}</div>
+                            <div style="font-size:12px; color:#23a559;">● ${g.onlineCount}/${g.members.length} thành viên đang online</div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn-gc" style="background:#5865f2;" onclick='vaoPhongGroup(${JSON.stringify(g)})'>Vào phòng</button>
+                            ${isAdmin ? `<button class="btn-gc" style="background:#da373c;" onclick="xoaGroupVinhVien('${g.id}')">Xóa</button>` : ''}
+                        </div>
+                    `;
+                    list.appendChild(row);
+                });
+            }
+        });
+    }
+
+    function taoGroupMoi() {
+        const name = document.getElementById('new-group-name').value.trim();
+        if (!name) return alert('Vui lòng nhập tên nhóm!');
+        window.App.socket.emit('group:create', {
+            name: name,
+            members: Array.from(selectedInviteFriends)
+        }, (res) => {
+            if (res.success) {
+                selectedInviteFriends.clear();
+                document.getElementById('new-group-name').value = '';
+                vaoPhongGroup(res.group);
+            }
+        });
+    }
+
+    function xoaGroupVinhVien(groupId) {
+        if (!confirm('Bạn chắc chắn muốn xóa vĩnh viễn nhóm này?')) return;
+        window.App.socket.emit('group:admin_action', { groupId, action: 'delete' }, () => {
+            taiDuLieuSanhGroup();
+        });
+    }
+
+    function vaoPhongGroup(grp) {
+        activeGroup = grp;
+        window.App.currentRoom = grp.id;
+        window.App.socket.emit('room:join', grp.id);
+
+        document.getElementById('gc-lobby').style.display = 'none';
+        document.getElementById('gc-room').style.display = 'flex';
+        document.getElementById('gc-room-tools').style.display = 'flex';
+        document.getElementById('gc-top-title').innerText = `🛡️ ${grp.name}`;
+        document.getElementById('gc-messages').innerHTML = '';
+
+        // Chỉ hiện nút Admin Server nếu là người tạo nhóm
+        const btnAdmin = document.getElementById('btn-gc-admin');
+        btnAdmin.style.display = (grp.admin === window.App.user.username) ? 'inline-block' : 'none';
+    }
+
+    function roiPhongGroupVeSanh() {
+        gcStopMedia();
+        if (activeGroup) window.App.socket.emit('room:leave', activeGroup.id);
+        activeGroup = null;
+        window.App.currentRoom = null;
+
+        document.getElementById('gc-room').style.display = 'none';
+        document.getElementById('gc-room-tools').style.display = 'none';
+        document.getElementById('gc-lobby').style.display = 'flex';
+        document.getElementById('gc-top-title').innerText = '🛡️ Quản lý Nhóm (Group)';
+        taiDuLieuSanhGroup();
+    }
+
+    function xuLyNutBackGroup() {
+        if (activeGroup) roiPhongGroupVeSanh();
+        else window.App.loadPage('/menu.html');
+    }
+
+    // --- ADMIN SERVER: KICK & MỜI THÊM BẠN ---
+    function moMenuAdmin() {
+        if (!activeGroup) return;
+        document.getElementById('admin-modal').style.display = 'flex';
+        const mList = document.getElementById('admin-member-list');
+        const iList = document.getElementById('admin-invite-list');
+        mList.innerHTML = '';
+        iList.innerHTML = '';
+
+        activeGroup.members.forEach(m => {
+            if (m === window.App.user.username) return;
+            const row = document.createElement('div');
+            row.className = 'admin-row';
+            row.innerHTML = `<span style="color:#fff;">${m}</span><button class="btn-gc" style="background:#da373c;" onclick="adminAction('kick', '${m}')">Kick</button>`;
+            mList.appendChild(row);
+        });
+        if (mList.children.length === 0) mList.innerHTML = '<span style="font-size:12px; color:#949ba4;">Chưa có thành viên khác.</span>';
+
+        const friends = window.App.user.friends || [];
+        friends.forEach(f => {
+            if (!activeGroup.members.includes(f)) {
+                const row = document.createElement('div');
+                row.className = 'admin-row';
+                row.innerHTML = `<span style="color:#fff;">${f}</span><button class="btn-gc" style="background:#23a559;" onclick="adminAction('invite', '${f}')">+ Mời thêm</button>`;
+                iList.appendChild(row);
+            }
+        });
+        if (iList.children.length === 0) iList.innerHTML = '<span style="font-size:12px; color:#949ba4;">Tất cả bạn bè đều đã ở trong nhóm.</span>';
+    }
+
+    function adminAction(action, targetUser) {
+        window.App.socket.emit('group:admin_action', {
+            groupId: activeGroup.id,
+            action: action,
+            targetUser: targetUser
+        }, (res) => {
+            if (res.success && res.group) {
+                activeGroup = res.group;
+                moMenuAdmin();
+            }
+        });
+    }
+
+    // --- CHAT & MEDIA TRONG GROUP ---
+    function gcReadBase64(file) {
+        return new Promise((r) => { const fr = new FileReader(); fr.onload = (e) => r(e.target.result); fr.readAsDataURL(file); });
+    }
+    function gcHuyAnhDan() { gcPastedImg = null; document.getElementById('gc-paste-bar').style.display = 'none'; }
+    function gcFormatLink(text) { return text.replace(/(https?:\/\/[^\s]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`); }
+
+    function guiTinGroup() {
+        const input = document.getElementById('gc-msg-input');
+        const text = input.value.trim();
+        if ((!text && !gcPastedImg) || !activeGroup) return;
+        window.App.socket.emit('chat:send_message', {
+            roomId: activeGroup.id, text, mediaType: gcPastedImg ? 'image' : null, mediaData: gcPastedImg
+        });
+        input.value = '';
+        gcHuyAnhDan();
+    }
+
+    async function gcGuiFile(e) {
+        const file = e.target.files[0];
+        if (!file || !activeGroup) return;
+        if (file.size > 14 * 1024 * 1024) return alert('File tối đa 14MB!');
+        let mType = file.type.startsWith('audio/') ? 'audio' : (file.type.startsWith('video/') ? 'video' : 'image');
+        const base64 = await gcReadBase64(file);
+        window.App.socket.emit('chat:send_message', { roomId: activeGroup.id, text: file.name, mediaType: mType, mediaData: base64 });
+        e.target.value = '';
+    }
+
+    function gcVeTinNhan(msg) {
+        const box = document.getElementById('gc-messages');
+        const isMe = msg.sender === window.App.user.username;
+        const row = document.createElement('div');
+        row.className = 'msg-row' + (isMe ? ' me' : '');
+        const avHtml = msg.avatar ? `<img class="msg-av" src="${msg.avatar}">` : '';
+        let mediaHtml = '';
+        if (msg.mediaType === 'image') mediaHtml = `<img class="msg-media" src="${msg.mediaData}">`;
+        else if (msg.mediaType === 'audio') mediaHtml = `<audio controls src="${msg.mediaData}" style="margin-top:6px; max-width:240px;"></audio>`;
+        else if (msg.mediaType === 'video') mediaHtml = `<video controls src="${msg.mediaData}" class="msg-media"></video>`;
+
+        row.innerHTML = `${avHtml}<div class="msg-bubble"><div style="font-size:11px; opacity:0.75; margin-bottom:3px;">${msg.sender} • ${msg.time}</div><div>${gcFormatLink(msg.text)}</div>${mediaHtml}</div>`;
+        box.appendChild(row);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function gcXoaChat() { if (activeGroup) window.App.socket.emit('chat:clear_room', activeGroup.id); }
+
+    function gcCreatePeer(targetSocketId, labelName) {
+        const pc = new RTCPeerConnection(gcRtcConfig);
+        gcPeers[targetSocketId] = pc;
+        pc.onicecandidate = (e) => { if (e.candidate) window.App.socket.emit('webrtc:signal', { toSocketId: targetSocketId, signalData: e.candidate, type: 'candidate' }); };
+        pc.ontrack = (e) => gcShowVideo(targetSocketId, labelName || 'Thành viên', e.streams[0], false);
+        return pc;
+    }
+
+    async function gcBatTatCam() {
+        if (gcLocalStream) return gcStopMedia();
+        const mic = confirm('Bật kèm Micro (âm thanh của bạn) khi mở Camera?');
+        try {
+            gcLocalStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: mic });
+            gcStartBroadcast(gcLocalStream, '📷 Bạn', 'btn-gc-cam');
+        } catch (e) { alert('Không mở được Camera!'); }
+    }
+
+    async function gcBatTatScreen() {
+        if (gcLocalStream) return gcStopMedia();
+        try {
+            gcLocalStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+            gcLocalStream.getVideoTracks()[0].onended = () => gcStopMedia();
+            gcStartBroadcast(gcLocalStream, '🖥️ Màn hình của bạn', 'btn-gc-screen');
+        } catch (e) {}
+    }
+
+    async function gcStartBroadcast(stream, label, btnId) {
+        document.getElementById(btnId).classList.add('active');
+        gcShowVideo('local', label, stream, true);
+        const pc = gcCreatePeer('gc_broadcast', label);
+        stream.getTracks().forEach(t => pc.addTrack(t, stream));
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        window.App.socket.emit('webrtc:signal', { roomId: activeGroup.id, signalData: offer, type: 'offer' });
+    }
+
+    function gcStopMedia() {
+        if (gcLocalStream) { gcLocalStream.getTracks().forEach(t => t.stop()); gcLocalStream = null; }
+        for (let id in gcPeers) { gcPeers[id].close(); delete gcPeers[id]; }
+        document.getElementById('btn-gc-cam').classList.remove('active');
+        document.getElementById('btn-gc-screen').classList.remove('active');
+        gcRemoveVideo('local');
+        if (activeGroup) window.App.socket.emit('webrtc:signal', { roomId: activeGroup.id, type: 'stop' });
+    }
+
+    function gcShowVideo(id, label, stream, muted) {
+        const grid = document.getElementById('gc-media-grid');
+        grid.style.display = 'grid';
+        let card = document.getElementById('gcv-' + id);
+        if (!card) {
+            card = document.createElement('div');
+            card.className = 'video-card';
+            card.id = 'gcv-' + id;
+            card.innerHTML = `<video id="gcvid-${id}" autoplay playsinline ${muted ? 'muted' : ''}></video><div class="video-tag">${label}</div>`;
+            grid.appendChild(card);
+        }
+        document.getElementById('gcvid-' + id).srcObject = stream;
+    }
+
+    function gcRemoveVideo(id) {
+        const card = document.getElementById('gcv-' + id);
+        if (card) card.remove();
+        const grid = document.getElementById('gc-media-grid');
+        if (grid.children.length === 0) grid.style.display = 'none';
+    }
+</script>
