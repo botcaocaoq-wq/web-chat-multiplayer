@@ -19,6 +19,16 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'wold.html'));
 });
 
+// Tự động chuyển hướng các đường dẫn /chatall/... về đúng file nằm ở ngoài cùng
+app.get('/chatall/:file', (req, res) => {
+    const filePath = path.join(PUBLIC_DIR, req.params.file);
+    if (fs.existsSync(filePath)) {
+        res.sendFile(filePath);
+    } else {
+        res.status(404).send('Không tìm thấy file: ' + req.params.file);
+    }
+});
+
 // --- HỆ THỐNG LƯU TRỮ DỮ LIỆU VĨNH VIỄN (database.json) ---
 let db = {
     users: {},   // { username: { password, avatar, friends: [], requests: [] } }
