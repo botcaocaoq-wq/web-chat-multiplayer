@@ -9,33 +9,41 @@
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
         body { background: #1e1f22; color: #f2f3f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 
-        /* Màn hình Cổng Thế Giới */
         #authScreen { background: #2b2d31; padding: 32px 28px; border-radius: 16px; width: 92%; max-width: 380px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); text-align: center; }
         #authScreen h2 { margin-bottom: 20px; font-size: 22px; color: #fff; }
         .avatar-circle { width: 86px; height: 86px; border-radius: 50%; border: 2px dashed #5865f2; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; color: #949ba4; font-size: 13px; background: #1e1f22; }
         .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
-        .auth-input { width: 100%; padding: 12px 14px; border-radius: 8px; border: none; background: #e8f0fe; color: #111; font-size: 14px; margin-bottom: 14px; outline: none; }
+        .auth-input { width: 100%; padding: 11px 14px; border-radius: 8px; border: none; background: #e8f0fe; color: #111; font-size: 14px; margin-bottom: 12px; outline: none; }
         .auth-btns { display: flex; gap: 10px; margin-top: 6px; }
-        .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; color: #fff; }
+        .btn { flex: 1; padding: 11px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; color: #fff; }
         .btn-login { background: #5865f2; }
         .btn-register { background: #23a559; }
         #authMsg { color: #f23f43; font-size: 13px; margin-top: 12px; min-height: 18px; }
 
-        /* Giao diện Sảnh Chính sau khi vào */
-        #lobbyScreen { display: none; width: 100%; max-width: 900px; height: 92vh; background: #2b2d31; border-radius: 14px; overflow: hidden; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
-        .topbar { background: #232428; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e1f22; }
+        #lobbyScreen { display: none; width: 96%; max-width: 1120px; height: 92vh; background: #2b2d31; border-radius: 14px; overflow: hidden; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+        .topbar { background: #232428; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e1f22; flex-wrap: wrap; gap: 10px; }
         .user-badge { display: flex; align-items: center; gap: 10px; font-weight: bold; }
-        .user-badge img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #5865f2; }
-        .btn-logout { background: #da373c; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        .user-badge img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #5865f2; }
+        .top-actions { display: flex; align-items: center; gap: 8px; }
+        .btn-top { background: #383a40; color: #fff; border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; position: relative; }
+        .btn-top:hover { background: #4e5058; }
+        .btn-logout { background: #da373c; }
+        .badge-count { background: #f23f43; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 10px; margin-left: 4px; }
 
-        .lobby-body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px; overflow-y: auto; }
-        @media (max-width: 680px) { .lobby-body { grid-template-columns: 1fr; } }
-        .card { background: #313338; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .card h3 { font-size: 16px; color: #fff; border-bottom: 1px solid #3f4147; padding-bottom: 8px; }
-        .btn-world { background: linear-gradient(135deg, #5865f2, #4752c4); color: #fff; border: none; padding: 14px; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; text-align: center; }
-        .list-item { display: flex; align-items: center; justify-content: space-between; background: #2b2d31; padding: 10px 12px; border-radius: 8px; }
-        .btn-sm { background: #23a559; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+        .lobby-body { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 16px; overflow-y: auto; }
+        @media (max-width: 900px) { .lobby-body { grid-template-columns: 1fr; } }
+        .card { background: #313338; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+        .card h3 { font-size: 15px; color: #fff; border-bottom: 1px solid #3f4147; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .btn-world { background: linear-gradient(135deg, #5865f2, #4752c4); color: #fff; border: none; padding: 13px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; }
+        .list-item { display: flex; align-items: center; justify-content: space-between; background: #2b2d31; padding: 9px 11px; border-radius: 8px; font-size: 13px; }
+        .btn-sm { background: #23a559; color: #fff; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
         .btn-chat { background: #5865f2; }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 999; align-items: center; justify-content: center; }
+        .modal-box { background: #2b2d31; padding: 22px; border-radius: 12px; width: 92%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; }
+        .modal-box h4 { font-size: 17px; color: #fff; }
+        .dark-input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #3f4147; background: #1e1f22; color: #fff; outline: none; }
+        .member-pick { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; background: #1e1f22; padding: 8px; border-radius: 8px; }
     </style>
 </head>
 <body>
@@ -59,24 +67,80 @@
             <div class="user-badge">
                 <img id="myAvatarImg" src="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='%23fff'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-4 4-6 8-6s8 2 8 6'/></svg>">
                 <span id="myUsernameText">Người chơi</span>
-                <span id="onlineCounter" style="font-size:12px;color:#23a559;margin-left:8px;">● 1 online</span>
+                <span id="onlineCounter" style="font-size:12px;color:#23a559;">● 1 online</span>
             </div>
-            <button class="btn-logout" onclick="logout()">Đăng xuất</button>
+            <div class="top-actions">
+                <button class="btn-top" onclick="openModal('unreadModal')">🔔 Thông báo <span class="badge-count" id="unreadBadge" style="display:none">0</span></button>
+                <button class="btn-top" onclick="openProfileModal()">⚙️ Đổi hồ sơ</button>
+                <button class="btn-top btn-logout" onclick="logout()">Đăng xuất</button>
+            </div>
         </div>
 
         <div class="lobby-body">
+            <!-- CỘT 1: CHAT WORLD & BẠN BÈ -->
             <div class="card">
                 <h3>🌍 Kênh Thế Giới & Bạn Bè</h3>
                 <button class="btn-world" onclick="openWorldChat()">🚀 Vào Chat World (Kênh Chung)</button>
-                <div style="font-size:13px;color:#b5bac1;margin-top:4px;">Danh sách bạn bè của bạn:</div>
+                <div style="font-size:12px;color:#b5bac1;">Bạn bè của bạn:</div>
                 <div id="friendList" style="display:flex;flex-direction:column;gap:8px;"></div>
             </div>
 
+            <!-- CỘT 2: NHÓM CHAT (GROUP) -->
             <div class="card">
-                <h3>👥 Người Chơi & Lời Mời Kết Bạn</h3>
+                <h3>
+                    <span>💬 Nhóm Chat (Group)</span>
+                    <button class="btn-sm" onclick="openCreateGroup()">+ Tạo nhóm</button>
+                </h3>
+                <div id="groupList" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+
+            <!-- CỘT 3: NGƯỜI CHƠI & LỜI MỜI -->
+            <div class="card">
+                <h3>👥 Người Chơi & Lời Mời</h3>
                 <div id="requestList" style="display:flex;flex-direction:column;gap:8px;"></div>
-                <div style="font-size:13px;color:#b5bac1;margin-top:4px;">Tất cả người chơi trên máy chủ:</div>
+                <div style="font-size:12px;color:#b5bac1;">Tất cả người chơi trên máy chủ:</div>
                 <div id="playerList" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TẠO GROUP -->
+    <div class="modal" id="groupModal">
+        <div class="modal-box">
+            <h4>Tạo Nhóm Chat Mới</h4>
+            <input type="text" id="groupNameInput" class="dark-input" placeholder="Nhập tên nhóm...">
+            <div style="font-size:12px;color:#b5bac1;">Chọn thành viên thêm vào nhóm:</div>
+            <div class="member-pick" id="groupMemberPick"></div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-register" onclick="submitCreateGroup()">Tạo ngay</button>
+                <button class="btn btn-logout" onclick="closeModal('groupModal')">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ĐỔI HỒ SƠ -->
+    <div class="modal" id="profileModal">
+        <div class="modal-box">
+            <h4>Cập Nhật Tài Khoản</h4>
+            <input type="file" id="newAvatarInput" accept="image/*" style="display:none" onchange="previewNewAvatar(this)">
+            <button class="btn-top" onclick="document.getElementById('newAvatarInput').click()">📷 Đổi ảnh đại diện</button>
+            <input type="text" id="newNameInput" class="dark-input" placeholder="Tên hiển thị mới...">
+            <input type="password" id="newPassInput" class="dark-input" placeholder="Mật khẩu mới (bỏ trống nếu giữ cũ)...">
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-login" onclick="submitProfileUpdate()">Lưu thay đổi</button>
+                <button class="btn btn-logout" onclick="closeModal('profileModal')">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL THÔNG BÁO TIN NHẮN -->
+    <div class="modal" id="unreadModal">
+        <div class="modal-box">
+            <h4>Tin Nhắn Chưa Đọc</h4>
+            <div id="unreadList" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-login" onclick="clearAllUnread()">Đánh dấu đã đọc</button>
+                <button class="btn btn-logout" onclick="closeModal('unreadModal')">Đóng</button>
             </div>
         </div>
     </div>
@@ -84,8 +148,9 @@
         const socket = io();
         let currentUser = null;
         let selectedAvatar = '';
+        let updatedAvatar = undefined;
+        let cachedPlayers = [];
 
-        // 1. TỰ ĐỘNG KHÔI PHỤC ĐĂNG NHẬP NGAY KHI MỞ TRANG (KHÔNG BAO GIỜ VĂNG RA CỔNG)
         function restoreSession() {
             const raw = localStorage.getItem('currentUser');
             if (!raw) return false;
@@ -131,17 +196,12 @@
                 msgEl.innerText = 'Vui lòng nhập đầy đủ tài khoản và mật khẩu!';
                 return;
             }
-            msgEl.style.color = '#b5bac1';
-            msgEl.innerText = 'Đang kết nối máy chủ...';
-
             const eventName = type === 'register' ? 'auth:register' : 'auth:login';
             socket.emit(eventName, { username, password, avatar: selectedAvatar }, (res) => {
                 if (!res || !res.success) {
-                    msgEl.style.color = '#f23f43';
                     msgEl.innerText = (res && res.msg) ? res.msg : 'Đăng nhập thất bại!';
                     return;
                 }
-                // LƯU CỨNG VÀO LOCALSTORAGE ĐỂ CHUYỂN TRANG KHÔNG BỊ MẤT
                 currentUser = res.user;
                 localStorage.setItem('currentUser', JSON.stringify(res.user));
                 localStorage.setItem('username', res.user.username);
@@ -165,7 +225,38 @@
             document.getElementById('lobbyScreen').style.display = 'none';
             document.getElementById('authScreen').style.display = 'block';
         }
-        // 2. ĐIỀU HƯỚNG SANG CHAT WORLD & CHAT RIÊNG KÈM TÊN NGƯỜI DÙNG
+
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        function openProfileModal() {
+            updatedAvatar = undefined;
+            document.getElementById('newNameInput').value = currentUser.username;
+            document.getElementById('newPassInput').value = '';
+            openModal('profileModal');
+        }
+
+        function previewNewAvatar(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => { updatedAvatar = reader.result; };
+            reader.readAsDataURL(file);
+        }
+
+        function submitProfileUpdate() {
+            const newName = document.getElementById('newNameInput').value.trim();
+            const newPass = document.getElementById('newPassInput').value;
+            socket.emit('acc:update', { newName, newPass, newAvatar: updatedAvatar }, (res) => {
+                if (!res || !res.success) return alert((res && res.msg) || 'Lỗi cập nhật!');
+                currentUser = res.user;
+                localStorage.setItem('currentUser', JSON.stringify(res.user));
+                localStorage.setItem('username', res.user.username);
+                enterLobby(res.user);
+                closeModal('profileModal');
+                socket.emit('menu:get_data', renderLobbyData);
+            });
+        }
         function openWorldChat() {
             if (!currentUser) return restoreSession();
             localStorage.setItem('currentUser', JSON.stringify(currentUser));
@@ -179,31 +270,69 @@
             window.location.href = `/chatall/chatfriend.html?me=${encodeURIComponent(currentUser.username)}&friend=${encodeURIComponent(friendName)}&room=${encodeURIComponent(roomId)}`;
         }
 
+        function openGroupChat(groupId, groupName) {
+            if (!currentUser) return restoreSession();
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            window.location.href = `/chatall/chatgroup.html?me=${encodeURIComponent(currentUser.username)}&room=${encodeURIComponent(groupId)}&name=${encodeURIComponent(groupName)}`;
+        }
+
+        function openCreateGroup() {
+            const box = document.getElementById('groupMemberPick');
+            const others = cachedPlayers.filter(p => p.username !== currentUser.username);
+            box.innerHTML = others.length === 0
+                ? '<div style="font-size:12px;color:#888;">Chưa có người chơi khác để thêm.</div>'
+                : others.map(p => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" value="${p.username}"> ${p.username}</label>`).join('');
+            openModal('groupModal');
+        }
+
+        function submitCreateGroup() {
+            const name = document.getElementById('groupNameInput').value.trim() || ('Nhóm của ' + currentUser.username);
+            const checked = Array.from(document.querySelectorAll('#groupMemberPick input:checked')).map(el => el.value);
+            socket.emit('group:create', { admin: currentUser.username, name, members: checked }, (res) => {
+                if (res && res.success) {
+                    closeModal('groupModal');
+                    document.getElementById('groupNameInput').value = '';
+                    socket.emit('menu:get_data', renderLobbyData);
+                }
+            });
+        }
+
         function renderLobbyData(data) {
             if (!data || !currentUser) return;
-            const friendList = document.getElementById('friendList');
-            const requestList = document.getElementById('requestList');
-            const playerList = document.getElementById('playerList');
+            cachedPlayers = data.players || [];
 
+            // 1. Danh sách Bạn bè
+            const friendList = document.getElementById('friendList');
             friendList.innerHTML = (data.friends || []).length === 0
-                ? '<div style="font-size:13px;color:#888;">Chưa có bạn bè nào.</div>'
-                : data.friends.map(f => `
+                ? '<div style="font-size:12px;color:#888;">Chưa có bạn bè nào.</div>'
+                : data.friends.map(f => `<div class="list-item"><span>👤 ${f}</span><button class="btn-sm btn-chat" onclick="openFriendChat('${f}')">Nhắn tin</button></div>`).join('');
+
+            // 2. Danh sách Group
+            const groupList = document.getElementById('groupList');
+            groupList.innerHTML = (data.groups || []).length === 0
+                ? '<div style="font-size:12px;color:#888;">Bạn chưa tham gia nhóm nào.</div>'
+                : data.groups.map(g => `
                     <div class="list-item">
-                        <span>👤 ${f}</span>
-                        <button class="btn-sm btn-chat" onclick="openFriendChat('${f}')">Nhắn tin</button>
+                        <div>
+                            <b>${g.name}</b>
+                            <div style="font-size:11px;color:#949ba4;">${g.members.length} thành viên (${g.onlineCount} online)</div>
+                        </div>
+                        <button class="btn-sm btn-chat" onclick="openGroupChat('${g.id}', '${g.name}')">Vào nhóm</button>
                     </div>
                 `).join('');
 
-            requestList.innerHTML = (data.requests || []).map(r => `
+            // 3. Lời mời & Người chơi
+            document.getElementById('requestList').innerHTML = (data.requests || []).map(r => `
                 <div class="list-item" style="border:1px solid #23a559;">
                     <span>📩 <b>${r}</b> muốn kết bạn</span>
                     <button class="btn-sm" onclick="acceptFriend('${r}')">Đồng ý</button>
                 </div>
             `).join('');
 
-            playerList.innerHTML = (data.players || [])
-                .filter(p => p.username !== currentUser.username)
-                .map(p => {
+            const others = cachedPlayers.filter(p => p.username !== currentUser.username);
+            document.getElementById('playerList').innerHTML = others.length === 0
+                ? '<div style="font-size:12px;color:#888;">Chưa có người chơi nào khác online/đăng ký.</div>'
+                : others.map(p => {
                     const isFriend = (data.friends || []).includes(p.username);
                     return `
                         <div class="list-item">
@@ -214,32 +343,40 @@
                         </div>
                     `;
                 }).join('');
+
+            // 4. Thông báo tin nhắn chưa đọc
+            const unread = data.unread || [];
+            const badge = document.getElementById('unreadBadge');
+            badge.style.display = unread.length > 0 ? 'inline-block' : 'none';
+            badge.innerText = unread.length;
+            document.getElementById('unreadList').innerHTML = unread.length === 0
+                ? '<div style="font-size:13px;color:#888;">Không có thông báo mới.</div>'
+                : unread.map(u => `<div class="list-item" onclick="openFriendChat('${u.from}')" style="cursor:pointer;"><span><b>${u.from}:</b> ${u.text}</span><span style="font-size:11px;color:#949ba4;">${u.time || ''}</span></div>`).join('');
+        }
+
+        function clearAllUnread() {
+            socket.emit('notify:clear_unread');
+            closeModal('unreadModal');
+            socket.emit('menu:get_data', renderLobbyData);
         }
 
         function addFriend(target) {
-            socket.emit('friend:send_request', target, (res) => {
-                alert((res && res.msg) || 'Đã gửi lời mời kết bạn tới ' + target);
-            });
+            socket.emit('friend:send_request', target, (res) => alert((res && res.msg) || 'Đã gửi lời mời kết bạn tới ' + target));
         }
 
         function acceptFriend(fromUser) {
-            socket.emit('friend:accept_request', fromUser, () => {
-                socket.emit('menu:get_data', renderLobbyData);
-            });
+            socket.emit('friend:accept_request', fromUser, () => socket.emit('menu:get_data', renderLobbyData));
         }
 
         socket.on('system:online_update', (info) => {
             document.getElementById('onlineCounter').innerText = `● ${info.count} online`;
             if (currentUser) socket.emit('menu:get_data', renderLobbyData);
         });
-
-        socket.on('notify:bell', () => {
-            if (currentUser) socket.emit('menu:get_data', renderLobbyData);
-        });
-
-        socket.on('friend:accepted', () => {
-            if (currentUser) socket.emit('menu:get_data', renderLobbyData);
-        });
+        socket.on('notify:bell', () => { if (currentUser) socket.emit('menu:get_data', renderLobbyData); });
+        socket.on('notify:push_msg', () => { if (currentUser) socket.emit('menu:get_data', renderLobbyData); });
+        socket.on('friend:accepted', () => { if (currentUser) socket.emit('menu:get_data', renderLobbyData); });
+        socket.on('group:updated', () => { if (currentUser) socket.emit('menu:get_data', renderLobbyData); });
+        socket.on('group:kicked', () => { if (currentUser) socket.emit('menu:get_data', renderLobbyData); });
     </script>
 </body>
 </html>
