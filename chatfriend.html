@@ -1,425 +1,258 @@
-<style>
-.cf-wrapper { width: 100%; height: 100%; background: #313338; display: flex; flex-direction: column; overflow: hidden; position: relative; }
-.cf-header { height: 56px; background: #2b2d31; padding: 0 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e1f22; flex-shrink: 0; }
-.cf-header-left { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: bold; white-space: nowrap; }
-.cf-header-right { display: flex; gap: 8px; flex-shrink: 0; }
-.btn-cf-tool { padding: 7px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; font-size: 12px; background: #383a40; white-space: nowrap; }
-.btn-cf-tool:hover { background: #4e5058; }
-.btn-cf-tool.active { background: #da373c; }
-.cf-body { flex: 1; display: flex; width: 100%; overflow: hidden; }
-.cf-chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 360px; overflow: hidden; }
-.cf-body.has-media .cf-chat-pane { flex: 0 0 380px; max-width: 380px; }
-.cf-media-pane { display: none; flex: 1; background: #1e1f22; padding: 12px; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); border-left: 1px solid #2b2d31; overflow: hidden; align-content: center; justify-items: center; }
-.video-card { position: relative; background: #000; border-radius: 10px; overflow: hidden; width: 100%; height: 100%; max-height: 75vh; display: flex; justify-content: center; align-items: center; }
-.video-card video { width: 100%; height: 100%; object-fit: contain; }
-.video-tag { position: absolute; bottom: 8px; left: 10px; background: rgba(0,0,0,0.7); color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 12px; }
-#cf-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-.msg-row { display: flex; gap: 10px; max-width: 85%; }
-.msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
-.msg-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-.msg-bubble { background: #2b2d31; padding: 10px 14px; border-radius: 10px; color: #dbdee1; word-break: break-word; }
-.msg-row.me .msg-bubble { background: #5865f2; color: #fff; }
-.msg-bubble a { color: #00a8fc; text-decoration: underline; }
-.msg-row.me .msg-bubble a { color: #fff; font-weight: bold; }
-.msg-media { max-width: 240px; max-height: 220px; border-radius: 8px; margin-top: 6px; display: block; }
-.cf-footer { background: #2b2d31; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
-.cf-input-row { display: flex; gap: 8px; }
-#cf-input { flex: 1; padding: 11px 14px; border-radius: 8px; border: none; background: #383a40; color: #fff; outline: none; min-width: 0; }
-.cf-sub-tools { display: flex; gap: 10px; align-items: center; }
-.btn-mini { background: #383a40; color: #dbdee1; border: none; padding: 5px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; }
-.btn-mini:hover { background: #4e5058; color: #fff; }
-#call-invite-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; }
-.invite-box { background: #2b2d31; border: 2px solid #5865f2; padding: 25px; border-radius: 14px; width: 340px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.7); }
-</style>
-<div class="cf-wrapper">
-    <div class="cf-header">
-        <div class="cf-header-left">
-            <button class="btn-cf-tool" onclick="thoatPhongRieng()">← Menu</button>
-            <span id="cf-friend-title">Đang tải phòng chat...</span>
-        </div>
-        <div class="cf-header-right">
-            <button id="btn-cf-cam" class="btn-cf-tool" onclick="moiBatCamera()">📷 Camera</button>
-            <button id="btn-cf-screen" class="btn-cf-tool" onclick="moiShareManHinh()">🖥️ Chia sẻ màn hình</button>
-            <button class="btn-cf-tool" style="background:#da373c;" onclick="xoaCuocTroChuyen()">🗑️ Dọn lag</button>
-        </div>
-    </div>
-
-    <div class="cf-body" id="cf-main-body">
-        <div class="cf-chat-pane">
-            <div id="cf-messages"></div>
-            <div class="cf-footer">
-                <div id="paste-preview-bar" style="display:none; font-size:12px; color:#23a559;">
-                    🖼️ Đã dán 1 ảnh từ bộ nhớ tạm — Bấm Enter để gửi! <button onclick="huyAnhDan()" style="color:#fa777c; background:none; border:none; cursor:pointer;">[Hủy]</button>
-                </div>
-                <div class="cf-input-row">
-                    <input type="text" id="cf-input" placeholder="Nhập tin nhắn hoặc dán ảnh (Ctrl+V)..." onkeypress="if(event.key==='Enter') guiTinRieng()">
-                    <button class="btn-cf-tool" style="background:#5865f2; padding:0 18px;" onclick="guiTinRieng()">Gửi</button>
-                </div>
-                <div class="cf-sub-tools">
-                    <button class="btn-mini" onclick="document.getElementById('cf-file-picker').click()">📎 Gửi Ảnh / GIF / Nhạc / Video</button>
-                    <button class="btn-mini" onclick="xoaCuocTroChuyen()">🧹 Xóa khung chat</button>
-                    <input type="file" id="cf-file-picker" accept="image/*,audio/*,video/*" style="display:none" onchange="guiFileDinhKem(event)">
-                </div>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Riêng Tư</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: #18191a; color: #e4e6eb; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: #242526; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #3a3b3c; }
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        .btn-back { background: #3a3b3c; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        .btn-back:hover { background: #4e4f50; }
+        .room-title { font-size: 17px; font-weight: bold; color: #fff; }
+        .status-text { font-size: 12px; color: #31a24c; }
+        .header-actions { display: flex; gap: 8px; }
+        .btn-action { background: #2d88ff; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+        .btn-danger { background: #e41e3f; }
+        .chat-box { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 75%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+        .msg.me { align-self: flex-end; background: #0084ff; color: #fff; border-bottom-right-radius: 4px; }
+        .msg.other { align-self: flex-start; background: #303030; color: #e4e6eb; border-bottom-left-radius: 4px; }
+        .msg-meta { font-size: 11px; opacity: 0.75; margin-bottom: 4px; }
+        .msg img, .msg video { max-width: 240px; border-radius: 10px; margin-top: 6px; display: block; }
+        .input-area { background: #242526; padding: 10px 14px; display: flex; align-items: center; gap: 8px; border-top: 1px solid #3a3b3c; }
+        .input-area input[type="text"] { flex: 1; background: #3a3b3c; border: none; color: #fff; padding: 11px 15px; border-radius: 20px; outline: none; font-size: 14px; }
+        .btn-icon { background: #3a3b3c; color: #e4e6eb; border: none; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+        .btn-send { background: #0084ff; color: #fff; border: none; padding: 10px 18px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .call-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 999; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+        .videos { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+        video.rtc-vid { width: 280px; height: 210px; background: #000; border-radius: 12px; object-fit: cover; border: 2px solid #0084ff; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <button class="btn-back" onclick="goBack()">← Quay lại</button>
+            <div>
+                <div class="room-title" id="roomTitle">Đang kết nối...</div>
+                <div class="status-text" id="roomStatus">Đang đồng bộ phòng chat...</div>
             </div>
         </div>
-        <div class="cf-media-pane" id="cf-media-grid"></div>
-    </div>
-
-    <div id="call-invite-modal">
-        <div class="invite-box">
-            <h3 style="color:#fff; margin-bottom:10px;" id="invite-title">Lời mời kết nối</h3>
-            <p style="color:#dbdee1; font-size:14px; margin-bottom:20px;" id="invite-desc"></p>
-            <div style="display:flex; gap:10px;">
-                <button onclick="phanHoiLoiMoi(true)" style="flex:1; padding:10px; background:#23a559; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Đồng ý</button>
-                <button onclick="phanHoiLoiMoi(false)" style="flex:1; padding:10px; background:#da373c; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Từ chối</button>
-            </div>
+        <div class="header-actions">
+            <button class="btn-action" onclick="startCall('audio')">📞 Gọi thoại</button>
+            <button class="btn-action" onclick="startCall('video')">📹 Video</button>
+            <button class="btn-action btn-danger" onclick="clearChat()">🗑 Xóa</button>
         </div>
     </div>
-</div>
-<script>
-    let pastedImageBase64 = null;
-    let localStream = null;
-    let peerConn = null;
-    let pendingCallType = null;
-    let incomingCallerSocket = null;
-    const rtcConfig = { iceServers: [{ urls: 'stun:https://google.com' }] };
 
-    (function initChatFriend() {
-        const me = window.App.user ? window.App.user.username : null;
-        let friend = window.App.targetFriend;
-        if (!friend) {
-            try {
-                friend = JSON.parse(localStorage.getItem('chat_target_friend'));
-                window.App.targetFriend = friend;
-            } catch (e) {}
-        }
+    <div class="chat-box" id="chatBox"></div>
 
-        if (!me || !friend || !friend.username) {
-            window.App.loadPage('/menu.html');
-            return;
-        }
+    <div class="input-area">
+        <input type="file" id="fileInput" accept="image/*,video/*" style="display:none" onchange="handleFile(this)">
+        <button class="btn-icon" onclick="document.getElementById('fileInput').click()" title="Gửi ảnh/video">📎</button>
+        <input type="text" id="msgInput" placeholder="Nhập tin nhắn..." onkeypress="if(event.key==='Enter') sendMsg()">
+        <button class="btn-send" onclick="sendMsg()">Gửi</button>
+    </div>
 
-        document.getElementById('cf-friend-title').innerText = '💬 ' + friend.username;
+    <div class="call-overlay" id="callOverlay">
+        <h3 id="callStatusText">Đang kết nối cuộc gọi...</h3>
+        <div class="videos">
+            <video id="localVideo" class="rtc-vid" autoplay muted playsinline></video>
+            <video id="remoteVideo" class="rtc-vid" autoplay playsinline></video>
+        </div>
+        <button class="btn-action btn-danger" onclick="endCall()">Kết thúc cuộc gọi</button>
+    </div>
+    <script>
+        const socket = io();
+        const params = new URLSearchParams(window.location.search);
 
-        const sortedNames = [me, friend.username].sort();
-        const roomId = 'private_' + sortedNames[0] + '_' + sortedNames[1];
-        window.App.currentRoom = roomId;
-
-        if (window.App.notifySocket) window.App.notifySocket.emit('notify:clear_unread', friend.username);
-        window.App.chatSocket.emit('register_identity', me);
-        window.App.chatSocket.emit('room:join', roomId);
-
-        document.getElementById('cf-input').addEventListener('paste', async (e) => {
-            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
-            for (let item of items) {
-                if (item.type.indexOf('image') !== -1) {
-                    pastedImageBase64 = await docFileSangBase64(item.getAsFile());
-                    document.getElementById('paste-preview-bar').style.display = 'block';
+        function getCurrentUser() {
+            const keys = ['currentUser', 'user', 'chat_user', 'username', 'loggedUser'];
+            for (const k of keys) {
+                const raw = localStorage.getItem(k) || sessionStorage.getItem(k);
+                if (!raw) continue;
+                try {
+                    const obj = JSON.parse(raw);
+                    if (obj && obj.username) return obj.username.toLowerCase();
+                } catch (e) {
+                    if (raw.trim() && !raw.startsWith('{')) return raw.trim().toLowerCase();
                 }
             }
-        });
-
-        window.App.chatSocket.off('room:history');
-        window.App.chatSocket.on('room:history', (data) => {
-            if (data.roomId === roomId) {
-                const box = document.getElementById('cf-messages');
-                box.innerHTML = '';
-                data.messages.forEach(msg => veTinNhan(msg));
-            }
-        });
-
-        window.App.chatSocket.off('chat:receive_message');
-        window.App.chatSocket.on('chat:receive_message', (msg) => {
-            if (msg.roomId === roomId) {
-                veTinNhan(msg);
-                if (window.App.notifySocket) window.App.notifySocket.emit('notify:clear_unread', friend.username);
-            }
-        });
-
-        window.App.chatSocket.off('chat:room_cleared');
-        window.App.chatSocket.on('chat:room_cleared', () => {
-            document.getElementById('cf-messages').innerHTML = '';
-        });
-
-        window.App.chatSocket.off('call:incoming_request');
-        window.App.chatSocket.on('call:incoming_request', (data) => {
-            incomingCallerSocket = data.fromSocketId;
-            const typeText = data.callType === 'camera' ? 'bật Camera' : 'Chia sẻ màn hình';
-            document.getElementById('invite-title').innerText = '🔔 Lời mời từ ' + data.fromUser;
-            document.getElementById('invite-desc').innerText = data.fromUser + ' muốn ' + typeText + ' với bạn. Đồng ý không?';
-            document.getElementById('call-invite-modal').style.display = 'flex';
-        });
-
-        window.App.chatSocket.off('call:response_result');
-        window.App.chatSocket.on('call:response_result', (data) => {
-            if (data.accepted) {
-                if (pendingCallType === 'camera') batDauCameraSauDongY();
-                else if (pendingCallType === 'screen') batDauShareSauDongY();
-            } else {
-                alert(data.fromUser + ' đã từ chối lời mời kết nối!');
-                pendingCallType = null;
-            }
-        });
-
-        window.App.chatSocket.off('room:user_joined');
-        window.App.chatSocket.on('room:user_joined', async () => {
-            if (localStream) {
-                if (peerConn) peerConn.close();
-                taoKetNoiPeer();
-                localStream.getTracks().forEach(track => peerConn.addTrack(track, localStream));
-                const offer = await peerConn.createOffer();
-                await peerConn.setLocalDescription(offer);
-                window.App.chatSocket.emit('webrtc:signal', { roomId: roomId, signalData: offer, type: 'offer' });
-            }
-        });
-
-        window.App.chatSocket.off('webrtc:signal');
-        window.App.chatSocket.on('webrtc:signal', async (data) => {
-            if (!peerConn) taoKetNoiPeer();
-            if (data.type === 'offer') {
-                await peerConn.setRemoteDescription(new RTCSessionDescription(data.signalData));
-                const answer = await peerConn.createAnswer();
-                await peerConn.setLocalDescription(answer);
-                window.App.chatSocket.emit('webrtc:signal', { roomId: roomId, signalData: answer, type: 'answer' });
-            } else if (data.type === 'answer') {
-                await peerConn.setRemoteDescription(new RTCSessionDescription(data.signalData));
-            } else if (data.type === 'candidate') {
-                await peerConn.addIceCandidate(new RTCIceCandidate(data.signalData));
-            } else if (data.type === 'stop') {
-                xoaKhungVideo('remote');
-            }
-        });
-    })();
-
-    function phanHoiLoiMoi(accepted) {
-        document.getElementById('call-invite-modal').style.display = 'none';
-        if (incomingCallerSocket) {
-            window.App.chatSocket.emit('call:response', { toSocketId: incomingCallerSocket, accepted: accepted });
-            incomingCallerSocket = null;
+            return (params.get('me') || '').trim().toLowerCase();
         }
-    }
 
-    function docFileSangBase64(file) {
-        return new Promise((resolve) => {
+        const me = getCurrentUser();
+        const friend = (params.get('friend') || params.get('to') || params.get('user') || '').trim().toLowerCase();
+        const roomId = params.get('room') || (me && friend ? 'priv_' + [me, friend].sort().join('_') : '');
+
+        const roomTitleEl = document.getElementById('roomTitle');
+        const roomStatusEl = document.getElementById('roomStatus');
+        const chatBox = document.getElementById('chatBox');
+
+        function initRoom() {
+            if (!me || !friend || !roomId) {
+                roomTitleEl.innerText = 'Thiếu thông tin phòng chat';
+                roomStatusEl.innerText = 'Vui lòng quay lại sảnh chính và chọn lại bạn bè';
+                roomStatusEl.style.color = '#f02849';
+                return;
+            }
+            roomTitleEl.innerText = '💬 ' + friend;
+            roomStatusEl.innerText = '● Đã kết nối phòng riêng';
+            roomStatusEl.style.color = '#31a24c';
+
+            socket.emit('register_identity', me);
+            socket.emit('room:join', roomId);
+            socket.emit('notify:clear_unread', friend);
+        }
+
+        socket.on('connect', initRoom);
+        if (socket.connected) initRoom();
+
+        setTimeout(() => {
+            if (roomTitleEl.innerText === 'Đang kết nối...') initRoom();
+        }, 1200);
+
+        socket.on('room:history', (data) => {
+            if (data.roomId !== roomId) return;
+            chatBox.innerHTML = '';
+            (data.messages || []).forEach(renderMessage);
+        });
+
+        socket.on('chat:receive_message', (msg) => {
+            if (msg.roomId !== roomId) return;
+            renderMessage(msg);
+            if (msg.sender !== me) socket.emit('notify:clear_unread', friend);
+        });
+
+        socket.on('chat:room_cleared', () => {
+            chatBox.innerHTML = '<div style="text-align:center;color:#888;font-size:13px;">Lịch sử trò chuyện đã được xóa.</div>';
+        });
+
+        function renderMessage(msg) {
+            const isMe = msg.sender === me;
+            const div = document.createElement('div');
+            div.className = 'msg ' + (isMe ? 'me' : 'other');
+
+            let mediaHtml = '';
+            if (msg.mediaType === 'image' && msg.mediaData) {
+                mediaHtml = `<img src="${msg.mediaData}" alt="img">`;
+            } else if (msg.mediaType === 'video' && msg.mediaData) {
+                mediaHtml = `<video src="${msg.mediaData}" controls></video>`;
+            }
+
+            div.innerHTML = `
+                <div class="msg-meta">${isMe ? 'Bạn' : msg.sender} • ${msg.time || ''}</div>
+                <div>${escapeHtml(msg.text || '')}</div>
+                ${mediaHtml}
+            `;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+        function sendMsg() {
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            if (!text || !roomId || !me) return;
+
+            socket.emit('chat:send_message', { roomId, sender: me, text });
+            socket.emit('notify:new_private_msg', { toUser: friend, from: me, text, roomId });
+            input.value = '';
+        }
+
+        function handleFile(input) {
+            const file = input.files[0];
+            if (!file || !roomId || !me) return;
+            if (file.size > 12 * 1024 * 1024) return alert('Tệp tối đa 12MB!');
+
             const reader = new FileReader();
-            reader.onload = (e) => resolve(e.target.result);
+            reader.onload = () => {
+                const mediaType = file.type.startsWith('video') ? 'video' : 'image';
+                socket.emit('chat:send_message', { roomId, sender: me, text: '', mediaType, mediaData: reader.result });
+                socket.emit('notify:new_private_msg', { toUser: friend, from: me, text: `[Đã gửi ${mediaType === 'video' ? 'video' : 'ảnh'}]`, roomId });
+            };
             reader.readAsDataURL(file);
-        });
-    }
-
-    function huyAnhDan() {
-        pastedImageBase64 = null;
-        document.getElementById('paste-preview-bar').style.display = 'none';
-    }
-    function guiTinRieng() {
-        const input = document.getElementById('cf-input');
-        const text = input.value.trim();
-        if (!text && !pastedImageBase64) return;
-
-        window.App.chatSocket.emit('chat:send_message', {
-            roomId: window.App.currentRoom,
-            sender: window.App.user.username,
-            avatar: window.App.user.avatar || '',
-            text: text,
-            mediaType: pastedImageBase64 ? 'image' : null,
-            mediaData: pastedImageBase64
-        });
-
-        if (window.App.notifySocket) {
-            window.App.notifySocket.emit('notify:new_private_msg', {
-                toUser: window.App.targetFriend.username,
-                from: window.App.user.username,
-                avatar: window.App.user.avatar || '',
-                text: text || '[Đã gửi một hình ảnh]',
-                roomId: window.App.currentRoom
-            });
+            input.value = '';
         }
 
-        input.value = '';
-        huyAnhDan();
-    }
-
-    async function guiFileDinhKem(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        if (file.size > 14 * 1024 * 1024) return alert('Vui lòng chọn file dưới 14MB!');
-        let mType = 'image';
-        if (file.type.startsWith('audio/')) mType = 'audio';
-        else if (file.type.startsWith('video/')) mType = 'video';
-
-        const base64 = await docFileSangBase64(file);
-        window.App.chatSocket.emit('chat:send_message', {
-            roomId: window.App.currentRoom,
-            sender: window.App.user.username,
-            avatar: window.App.user.avatar || '',
-            text: file.name,
-            mediaType: mType,
-            mediaData: base64
-        });
-
-        if (window.App.notifySocket) {
-            window.App.notifySocket.emit('notify:new_private_msg', {
-                toUser: window.App.targetFriend.username,
-                from: window.App.user.username,
-                avatar: window.App.user.avatar || '',
-                text: '[Tệp đính kèm: ' + file.name + ']',
-                roomId: window.App.currentRoom
-            });
-        }
-        event.target.value = '';
-    }
-
-    function veTinNhan(msg) {
-        const box = document.getElementById('cf-messages');
-        const isMe = msg.sender === window.App.user.username;
-        const row = document.createElement('div');
-        row.className = 'msg-row' + (isMe ? ' me' : '');
-
-        if (msg.avatar) {
-            const av = document.createElement('img');
-            av.className = 'msg-av';
-            av.src = msg.avatar;
-            row.appendChild(av);
+        function clearChat() {
+            if (confirm('Xóa toàn bộ tin nhắn trong phòng này?')) socket.emit('chat:clear_room', roomId);
         }
 
-        const bubble = document.createElement('div');
-        bubble.className = 'msg-bubble';
-
-        const meta = document.createElement('div');
-        meta.style.cssText = 'font-size:11px; opacity:0.75; margin-bottom:3px;';
-        meta.innerText = msg.sender + ' • ' + msg.time;
-        bubble.appendChild(meta);
-
-        const bodyText = document.createElement('div');
-        bodyText.innerHTML = msg.text.replace(/(https?:\/\/[^\s]+)/g, (u) => '<a href="' + u + '" target="_blank">' + u + '</a>');
-        bubble.appendChild(bodyText);
-
-        if (msg.mediaType === 'image') {
-            const img = document.createElement('img');
-            img.className = 'msg-media';
-            img.src = msg.mediaData;
-            bubble.appendChild(img);
-        } else if (msg.mediaType === 'audio') {
-            const aud = document.createElement('audio');
-            aud.controls = true;
-            aud.src = msg.mediaData;
-            aud.style.cssText = 'margin-top:6px; max-width:240px;';
-            bubble.appendChild(aud);
-        } else if (msg.mediaType === 'video') {
-            const vid = document.createElement('video');
-            vid.controls = true;
-            vid.src = msg.mediaData;
-            vid.className = 'msg-media';
-            bubble.appendChild(vid);
+        function goBack() {
+            socket.emit('room:leave', roomId);
+            window.location.href = '/';
         }
 
-        row.appendChild(bubble);
-        box.appendChild(row);
-        box.scrollTop = box.scrollHeight;
-    }
+        // WebRTC Gọi Thoại / Video
+        let pc = null, localStream = null, targetSocketId = null;
+        const rtcConfig = { iceServers: [{ urls: 'stun:https://google.com' }] };
 
-    function xoaCuocTroChuyen() {
-        window.App.chatSocket.emit('chat:clear_room', window.App.currentRoom);
-    }
+        async function startCall(callType) {
+            document.getElementById('callOverlay').style.display = 'flex';
+            document.getElementById('callStatusText').innerText = 'Đang gọi ' + friend + '...';
+            await setupMedia(callType === 'video');
+            socket.emit('call:request', { fromUser: me, toUser: friend, callType, roomId });
+        }
 
-    function taoKetNoiPeer() {
-        peerConn = new RTCPeerConnection(rtcConfig);
-        peerConn.onicecandidate = (e) => {
-            if (e.candidate) window.App.chatSocket.emit('webrtc:signal', { roomId: window.App.currentRoom, signalData: e.candidate, type: 'candidate' });
-        };
-        peerConn.ontrack = (e) => hienKhungVideo('remote', window.App.targetFriend.username, e.streams[0], false);
-    }
+        async function setupMedia(withVideo) {
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+            document.getElementById('localVideo').srcObject = localStream;
+            pc = new RTCPeerConnection(rtcConfig);
+            localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+            pc.ontrack = e => { document.getElementById('remoteVideo').srcObject = e.streams[0]; };
+            pc.onicecandidate = e => {
+                if (e.candidate) socket.emit('webrtc:signal', { toSocketId: targetSocketId, roomId, type: 'candidate', signalData: e.candidate });
+            };
+        }
 
-    function moiBatCamera() {
-        if (localStream) return dungPhatMedia();
-        pendingCallType = 'camera';
-        window.App.chatSocket.emit('call:request', { roomId: window.App.currentRoom, fromUser: window.App.user.username, toUser: window.App.targetFriend.username, callType: 'camera' });
-        alert('Đã gửi lời mời bật Camera tới ' + window.App.targetFriend.username + '. Đang chờ đồng ý...');
-    }
-
-    function moiShareManHinh() {
-        if (localStream) return dungPhatMedia();
-        pendingCallType = 'screen';
-        window.App.chatSocket.emit('call:request', { roomId: window.App.currentRoom, fromUser: window.App.user.username, toUser: window.App.targetFriend.username, callType: 'screen' });
-        alert('Đã gửi lời mời Chia sẻ màn hình tới ' + window.App.targetFriend.username + '. Đang chờ đồng ý...');
-    }
-
-    async function batDauCameraSauDongY() {
-        const batMic = confirm('Đối phương đã đồng ý! Bạn có muốn truyền kèm ÂM THANH (Micro) không?');
-        try {
-            localStream = await navigator.mediaDevices.getUserMedia({
-                video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-                audio: batMic
-            });
-            batDauTruyenStream(localStream, '📷 Camera của bạn', 'btn-cf-cam');
-        } catch (err) { alert('Không thể truy cập Camera/Mic!'); }
-    }
-
-    async function batDauShareSauDongY() {
-        try {
-            localStream = await navigator.mediaDevices.getDisplayMedia({
-                video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-                audio: true
-            });
-            const videoTrack = localStream.getVideoTracks()[0];
-            if (videoTrack) {
-                videoTrack.contentHint = 'detail';
-                videoTrack.onended = () => dungPhatMedia();
+        socket.on('call:incoming_request', async (data) => {
+            if (data.fromUser === me) return;
+            if (!confirm(`${data.fromUser} đang gọi ${data.callType} cho bạn. Nghe máy?`)) {
+                return socket.emit('call:response', { toSocketId: data.fromSocketId, accepted: false });
             }
-            batDauTruyenStream(localStream, '🖥️ Màn hình của bạn', 'btn-cf-screen');
-        } catch (err) { console.log(err); }
-    }
+            targetSocketId = data.fromSocketId;
+            document.getElementById('callOverlay').style.display = 'flex';
+            document.getElementById('callStatusText').innerText = 'Đang trò chuyện với ' + data.fromUser;
+            await setupMedia(data.callType === 'video');
+            socket.emit('call:response', { toSocketId: data.fromSocketId, accepted: true });
+        });
 
-    async function batDauTruyenStream(stream, label, btnId) {
-        document.getElementById(btnId).classList.add('active');
-        hienKhungVideo('local', label, stream, true);
-        taoKetNoiPeer();
-        stream.getTracks().forEach(track => peerConn.addTrack(track, stream));
-        const offer = await peerConn.createOffer();
-        await peerConn.setLocalDescription(offer);
-        window.App.chatSocket.emit('webrtc:signal', { roomId: window.App.currentRoom, signalData: offer, type: 'offer' });
-    }
+        socket.on('call:response_result', async (data) => {
+            if (!data.accepted) { alert('Người nhận đã từ chối cuộc gọi.'); return endCall(); }
+            targetSocketId = data.fromSocketId;
+            document.getElementById('callStatusText').innerText = 'Đang trò chuyện với ' + data.fromUser;
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit('webrtc:signal', { toSocketId: targetSocketId, type: 'offer', signalData: offer });
+        });
 
-    function dungPhatMedia() {
-        if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
-        if (peerConn) { peerConn.close(); peerConn = null; }
-        pendingCallType = null;
-        document.getElementById('btn-cf-cam').classList.remove('active');
-        document.getElementById('btn-cf-screen').classList.remove('active');
-        xoaKhungVideo('local');
-        window.App.chatSocket.emit('webrtc:signal', { roomId: window.App.currentRoom, type: 'stop' });
-    }
+        socket.on('webrtc:signal', async (data) => {
+            if (!pc) return;
+            targetSocketId = data.fromSocketId;
+            if (data.type === 'offer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(data.signalData));
+                const ans = await pc.createAnswer();
+                await pc.setLocalDescription(ans);
+                socket.emit('webrtc:signal', { toSocketId: targetSocketId, type: 'answer', signalData: ans });
+            } else if (data.type === 'answer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(data.signalData));
+            } else if (data.type === 'candidate') {
+                await pc.addIceCandidate(new RTCIceCandidate(data.signalData));
+            }
+        });
 
-    function hienKhungVideo(id, label, stream, isMuted) {
-        const body = document.getElementById('cf-main-body');
-        const grid = document.getElementById('cf-media-grid');
-        body.classList.add('has-media');
-        grid.style.display = 'grid';
-
-        let card = document.getElementById('vcard-' + id);
-        if (!card) {
-            card = document.createElement('div');
-            card.className = 'video-card';
-            card.id = 'vcard-' + id;
-            card.innerHTML = '<video id="vid-' + id + '" autoplay playsinline ' + (isMuted ? 'muted' : '') + '></video><div class="video-tag">' + label + '</div>';
-            grid.appendChild(card);
+        function endCall() {
+            if (localStream) localStream.getTracks().forEach(t => t.stop());
+            if (pc) pc.close();
+            pc = null; localStream = null;
+            document.getElementById('callOverlay').style.display = 'none';
         }
-        document.getElementById('vid-' + id).srcObject = stream;
-    }
-
-    function xoaKhungVideo(id) {
-        const card = document.getElementById('vcard-' + id);
-        if (card) card.remove();
-        const body = document.getElementById('cf-main-body');
-        const grid = document.getElementById('cf-media-grid');
-        if (grid.children.length === 0) {
-            grid.style.display = 'none';
-            body.classList.remove('has-media');
-        }
-    }
-
-    function thoatPhongRieng() {
-        dungPhatMedia();
-        window.App.loadPage('/menu.html');
-    }
-</script>
+    </script>
+</body>
+</html>
