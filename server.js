@@ -24,7 +24,7 @@ app.get('/chatall/:file', (req, res) => {
 let db = {
     users: {},
     groups: {},
-    privateHistory: {}
+    roomHistory: {}
 };
 
 function loadDB() {
@@ -33,20 +33,17 @@ function loadDB() {
             const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
             db.users = parsed.users || {};
             db.groups = parsed.groups || {};
-            db.privateHistory = parsed.privateHistory || {};
-            for (let u in db.users) {
-                if (!db.users[u].unread) db.users[u].unread = [];
-            }
+            db.roomHistory = parsed.roomHistory || {};
         } else {
             saveDB();
         }
-    } catch (e) { console.error('Loi doc DB:', e); }
+    } catch (e) { console.error(e); }
 }
 
 function saveDB() {
     try {
         fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
-    } catch (e) { console.error('Loi luu DB:', e); }
+    } catch (e) { console.error(e); }
 }
 loadDB();
 
@@ -75,8 +72,8 @@ io.on('connection', (socket) => {
         const password = data.password || '';
         const avatar = data.avatar || '';
 
-        if (!username || !password) return cb({ success: false, msg: 'Vui long nhap du ten va mat khau!' });
-        if (db.users[username]) return cb({ success: false, msg: 'Ten tai khoan nay da ton tai!' });
+        if (!username || !password) return cb({ success: false, msg: 'Vui lòng nhập đủ tên và mật khẩu!' });
+        if (db.users[username]) return cb({ success: false, msg: 'Tên tài khoản này đã tồn tại!' });
 
         db.users[username] = {
             password: password,
@@ -93,8 +90,8 @@ io.on('connection', (socket) => {
         const username = (data.username || '').trim().toLowerCase();
         const password = data.password || '';
 
-        if (!db.users[username]) return cb({ success: false, msg: 'Tai khoan khong ton tai!' });
-        if (db.users[username].password !== password) return cb({ success: false, msg: 'Sai mat khau!' });
+        if (!db.users[username]) return cb({ success: false, msg: 'Tài khoản không tồn tại!' });
+        if (db.users[username].password !== password) return cb({ success: false, msg: 'Sai mật khẩu!' });
 
         if (!db.users[username].unread) db.users[username].unread = [];
         dangNhapThanhCong(socket, username, cb);
@@ -112,7 +109,7 @@ io.on('connection', (socket) => {
                 avatar: db.users[username].avatar,
                 friends: db.users[username].friends,
                 requests: db.users[username].requests,
-                unread: db.users[username].unread
+                unread: db.users[username].unread || []
             }
         });
         broadcastOnlineList();
@@ -120,14 +117,14 @@ io.on('connection', (socket) => {
 
     socket.on('acc:update', (data, cb) => {
         const oldName = onlineUsers[socket.id];
-        if (!oldName || !db.users[oldName]) return cb({ success: false, msg: 'Loi phien dang nhap!' });
+        if (!oldName || !db.users[oldName]) return cb({ success: false, msg: 'Lỗi phiên đăng nhập!' });
 
         const newName = (data.newName || oldName).trim().toLowerCase();
         const newPass = data.newPass || db.users[oldName].password;
         const newAvatar = data.newAvatar !== undefined ? data.newAvatar : db.users[oldName].avatar;
 
         if (newName !== oldName && db.users[newName]) {
-            return cb({ success: false, msg: 'Ten moi da co nguoi su dung!' });
+            return cb({ success: false, msg: 'Tên mới đã có người sử dụng!' });
         }
 
         const userData = { ...db.users[oldName], password: newPass, avatar: newAvatar };
@@ -143,9 +140,6 @@ io.on('connection', (socket) => {
             for (let u in db.users) {
                 db.users[u].friends = db.users[u].friends.map(f => f === oldName ? newName : f);
                 db.users[u].requests = db.users[u].requests.map(r => r === oldName ? newName : r);
-                if (db.users[u].unread) {
-                    db.users[u].unread = db.users[u].unread.map(item => item.from === oldName ? { ...item, from: newName } : item);
-                }
             }
             for (let gId in db.groups) {
                 if (db.groups[gId].admin === oldName) db.groups[gId].admin = newName;
@@ -157,18 +151,8 @@ io.on('connection', (socket) => {
 
         saveDB();
         broadcastOnlineList();
-        cb({
-            success: true,
-            user: {
-                username: newName,
-                avatar: newAvatar,
-                friends: userData.friends,
-                requests: userData.requests,
-                unread: userData.unread || []
-            }
-        });
+        cb({ success: true, user: { username: newName, avatar: newAvatar, friends: userData.friends, requests: userData.requests, unread: userData.unread || [] } });
     });
-
     socket.on('menu:get_data', (cb) => {
         const me = onlineUsers[socket.id];
         if (!me || !db.users[me]) return;
@@ -190,22 +174,21 @@ io.on('connection', (socket) => {
         });
     });
 
-    socket.on('notify:clear_unread', (fromUser, cb) => {
+    socket.on('notify:clear_unread', (fromUser) => {
         const me = onlineUsers[socket.id];
         if (!me || !db.users[me]) return;
         if (fromUser) {
-            db.users[me].unread = (db.users[me].unread || []).filter(u => u.from !== fromUser);
+            db.users[me].unread = (db.users[me].unread || []).filter(item => item.from !== fromUser);
         } else {
             db.users[me].unread = [];
         }
         saveDB();
-        if (cb) cb({ success: true, unread: db.users[me].unread });
     });
 
     socket.on('friend:send_request', (targetUser, cb) => {
         const me = onlineUsers[socket.id];
         if (!me || !db.users[targetUser] || me === targetUser) return;
-        if (db.users[me].friends.includes(targetUser)) return cb && cb({ msg: 'Da la ban be!' });
+        if (db.users[me].friends.includes(targetUser)) return cb && cb({ msg: 'Đã là bạn bè!' });
         if (!db.users[targetUser].requests.includes(me)) {
             db.users[targetUser].requests.push(me);
             saveDB();
@@ -239,7 +222,7 @@ io.on('connection', (socket) => {
 
         db.groups[groupId] = {
             id: groupId,
-            name: data.name || 'Nhom cua ' + me,
+            name: data.name || 'Nhóm của ' + me,
             admin: me,
             members: members
         };
@@ -254,7 +237,7 @@ io.on('connection', (socket) => {
     socket.on('group:admin_action', (data, cb) => {
         const me = onlineUsers[socket.id];
         const grp = db.groups[data.groupId];
-        if (!grp || grp.admin !== me) return cb({ success: false, msg: 'Ban khong phai Admin!' });
+        if (!grp || grp.admin !== me) return cb({ success: false, msg: 'Bạn không phải Admin!' });
 
         if (data.action === 'kick') {
             grp.members = grp.members.filter(m => m !== data.targetUser);
@@ -265,6 +248,7 @@ io.on('connection', (socket) => {
         } else if (data.action === 'delete') {
             const oldMembers = [...grp.members];
             delete db.groups[data.groupId];
+            delete db.roomHistory[data.groupId];
             saveDB();
             oldMembers.forEach(m => io.to('user_' + m).emit('group:kicked', { groupId: data.groupId, groupName: grp.name }));
             return cb({ success: true });
@@ -279,14 +263,9 @@ io.on('connection', (socket) => {
         socket.join(roomId);
         if (roomId === 'room_world') {
             socket.emit('world:history', worldMessages);
-        } else if (roomId.startsWith('private_')) {
-            const history = db.privateHistory[roomId] || [];
-            socket.emit('private:history', history);
-            const me = onlineUsers[socket.id];
-            if (me && db.users[me] && db.users[me].unread) {
-                db.users[me].unread = db.users[me].unread.filter(u => u.roomId !== roomId);
-                saveDB();
-            }
+        } else {
+            const history = db.roomHistory[roomId] || [];
+            socket.emit('room:history', { roomId: roomId, messages: history });
         }
         socket.to(roomId).emit('room:user_joined', {
             socketId: socket.id,
@@ -315,35 +294,32 @@ io.on('connection', (socket) => {
 
         if (data.roomId === 'room_world') {
             worldMessages.push(msgObj);
-        } else if (data.roomId.startsWith('private_')) {
-            if (!db.privateHistory[data.roomId]) db.privateHistory[data.roomId] = [];
-            db.privateHistory[data.roomId].push(msgObj);
-            if (db.privateHistory[data.roomId].length > 50) {
-                db.privateHistory[data.roomId] = db.privateHistory[data.roomId].slice(-50);
-            }
-
-            if (data.toUser && db.users[data.toUser]) {
-                if (!db.users[data.toUser].unread) db.users[data.toUser].unread = [];
-                db.users[data.toUser].unread.push({
-                    from: me,
-                    avatar: msgObj.avatar,
-                    text: msgObj.text || '[Da gui tep dinh kem]',
-                    roomId: data.roomId,
-                    time: msgObj.time
-                });
+        } else {
+            if (!db.roomHistory[data.roomId]) db.roomHistory[data.roomId] = [];
+            db.roomHistory[data.roomId].push(msgObj);
+            if (db.roomHistory[data.roomId].length > 50) {
+                db.roomHistory[data.roomId].shift();
             }
             saveDB();
         }
 
         io.to(data.roomId).emit('chat:receive_message', msgObj);
 
-        if (data.roomId.startsWith('private_') && data.toUser) {
+        if (data.roomId.startsWith('private_') && data.toUser && db.users[data.toUser]) {
+            if (!db.users[data.toUser].unread) db.users[data.toUser].unread = [];
+            db.users[data.toUser].unread.push({
+                from: me,
+                avatar: msgObj.avatar,
+                text: msgObj.text || '[Tệp đính kèm]',
+                time: msgObj.time
+            });
+            saveDB();
+
             io.to('user_' + data.toUser).emit('notify:push_msg', {
                 from: me,
                 avatar: msgObj.avatar,
-                text: msgObj.text || '[Da gui tep dinh kem]',
-                roomId: data.roomId,
-                time: msgObj.time
+                text: msgObj.text || '[Đã gửi tệp đính kèm]',
+                roomId: data.roomId
             });
         }
     });
@@ -351,19 +327,28 @@ io.on('connection', (socket) => {
     socket.on('chat:clear_room', (roomId) => {
         if (roomId === 'room_world') {
             worldMessages = [];
-        } else if (roomId.startsWith('private_')) {
-            db.privateHistory[roomId] = [];
+        } else {
+            db.roomHistory[roomId] = [];
             saveDB();
         }
         io.to(roomId).emit('chat:room_cleared');
     });
 
     socket.on('call:request', (data) => {
-        socket.to(data.roomId).emit('call:incoming_request', {
+        const me = onlineUsers[socket.id];
+        if (!me) return;
+        const payload = {
             fromSocketId: socket.id,
-            fromUser: onlineUsers[socket.id],
-            callType: data.callType
-        });
+            fromUser: me,
+            callType: data.callType,
+            roomId: data.roomId
+        };
+        if (data.toUser) {
+            io.to('user_' + data.toUser).emit('call:incoming_request', payload);
+        }
+        if (data.roomId) {
+            socket.to(data.roomId).emit('call:incoming_request', payload);
+        }
     });
 
     socket.on('call:response', (data) => {
@@ -413,4 +398,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-http.listen(PORT, () => console.log(`[Server] He thong dang chay tai cong ${PORT}`));
+http.listen(PORT, () => console.log('Server running on port ' + PORT));

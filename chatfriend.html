@@ -1,88 +1,52 @@
-<!-- =========================================================================
-FILE: chat/all/chatall/chatfriend.html
-MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, hỗ trợ Full Media, Link, Cam/Mic & Share màn hình
-========================================================================= -->
-
 <style>
-    .cf-wrapper { width: 100%; height: 100%; background: #313338; display: flex; flex-direction: column; }
-    .cf-header {
-        height: 56px; background: #2b2d31; padding: 0 16px; display: flex;
-        justify-content: space-between; align-items: center; border-bottom: 1px solid #1e1f22;
-    }
-    .cf-header-left { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: bold; }
-    .cf-header-right { display: flex; gap: 8px; }
-    .btn-cf-tool {
-        padding: 7px 12px; border: none; border-radius: 6px; font-weight: bold;
-        cursor: pointer; color: #fff; font-size: 12px; background: #383a40;
-    }
-    .btn-cf-tool:hover { background: #4e5058; }
-    .btn-cf-tool.active { background: #da373c; }
-
-    /* Khu vực chia đôi: Khung chat bên trái, Màn hình/Camera bên phải */
-    .cf-body { flex: 1; display: flex; overflow: hidden; }
-    .cf-chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 320px; }
-    .cf-media-pane {
-        display: none;
-        flex: 1.5; background: #1e1f22; padding: 12px; gap: 12px;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        border-left: 1px solid #2b2d31; overflow-y: auto; align-content: center;
-    }
-    .video-card {
-        position: relative; background: #000; border-radius: 10px; overflow: hidden;
-        width: 100%; height: 100%; max-height: 360px; display: flex; justify-content: center; align-items: center;
-    }
-    .video-card video { width: 100%; height: 100%; object-fit: contain; }
-    .video-tag {
-        position: absolute; bottom: 8px; left: 10px; background: rgba(0,0,0,0.65);
-        color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 12px;
-    }
-
-    /* Tin nhắn */
-    #cf-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-    .msg-row { display: flex; gap: 10px; max-width: 82%; }
-    .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
-    .msg-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-    .msg-bubble { background: #2b2d31; padding: 10px 14px; border-radius: 10px; color: #dbdee1; word-break: break-word; }
-    .msg-row.me .msg-bubble { background: #5865f2; color: #fff; }
-    .msg-bubble a { color: #00a8fc; text-decoration: underline; }
-    .msg-row.me .msg-bubble a { color: #fff; font-weight: bold; }
-    .msg-media { max-width: 260px; max-height: 240px; border-radius: 8px; margin-top: 6px; display: block; }
-
-    /* Thanh nhập liệu + 2 nút tiện ích bên dưới */
-    .cf-footer { background: #2b2d31; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
-    .cf-input-row { display: flex; gap: 8px; }
-    #cf-input {
-        flex: 1; padding: 11px 14px; border-radius: 8px; border: none;
-        background: #383a40; color: #fff; outline: none;
-    }
-    .cf-sub-tools { display: flex; gap: 10px; align-items: center; }
-    .btn-mini {
-        background: #383a40; color: #dbdee1; border: none; padding: 5px 10px;
-        border-radius: 5px; font-size: 12px; cursor: pointer;
-    }
-    .btn-mini:hover { background: #4e5058; color: #fff; }
+.cf-wrapper { width: 100%; height: 100%; background: #313338; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.cf-header { height: 56px; background: #2b2d31; padding: 0 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e1f22; flex-shrink: 0; }
+.cf-header-left { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: bold; white-space: nowrap; }
+.cf-header-right { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-cf-tool { padding: 7px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; font-size: 12px; background: #383a40; white-space: nowrap; }
+.btn-cf-tool:hover { background: #4e5058; }
+.btn-cf-tool.active { background: #da373c; }
+.cf-body { flex: 1; display: flex; width: 100%; overflow: hidden; }
+.cf-chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 360px; overflow: hidden; }
+.cf-body.has-media .cf-chat-pane { flex: 0 0 380px; max-width: 380px; }
+.cf-media-pane { display: none; flex: 1; background: #1e1f22; padding: 12px; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); border-left: 1px solid #2b2d31; overflow: hidden; align-content: center; justify-items: center; }
+.video-card { position: relative; background: #000; border-radius: 10px; overflow: hidden; width: 100%; height: 100%; max-height: 75vh; display: flex; justify-content: center; align-items: center; }
+.video-card video { width: 100%; height: 100%; object-fit: contain; }
+.video-tag { position: absolute; bottom: 8px; left: 10px; background: rgba(0,0,0,0.7); color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 12px; }
+#cf-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.msg-row { display: flex; gap: 10px; max-width: 85%; }
+.msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
+.msg-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.msg-bubble { background: #2b2d31; padding: 10px 14px; border-radius: 10px; color: #dbdee1; word-break: break-word; }
+.msg-row.me .msg-bubble { background: #5865f2; color: #fff; }
+.msg-bubble a { color: #00a8fc; text-decoration: underline; }
+.msg-row.me .msg-bubble a { color: #fff; font-weight: bold; }
+.msg-media { max-width: 240px; max-height: 220px; border-radius: 8px; margin-top: 6px; display: block; }
+.cf-footer { background: #2b2d31; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+.cf-input-row { display: flex; gap: 8px; }
+#cf-input { flex: 1; padding: 11px 14px; border-radius: 8px; border: none; background: #383a40; color: #fff; outline: none; min-width: 0; }
+.cf-sub-tools { display: flex; gap: 10px; align-items: center; }
+.btn-mini { background: #383a40; color: #dbdee1; border: none; padding: 5px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+.btn-mini:hover { background: #4e5058; color: #fff; }
+#call-invite-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; }
+.invite-box { background: #2b2d31; border: 2px solid #5865f2; padding: 25px; border-radius: 14px; width: 340px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.7); }
 </style>
-
 <div class="cf-wrapper">
-    <!-- HEADER -->
     <div class="cf-header">
         <div class="cf-header-left">
             <button class="btn-cf-tool" onclick="thoatPhongRieng()">← Menu</button>
             <span id="cf-friend-title">Đang chat với...</span>
         </div>
         <div class="cf-header-right">
-            <button id="btn-cf-cam" class="btn-cf-tool" onclick="batTatCamera()">📷 Camera</button>
-            <button id="btn-cf-screen" class="btn-cf-tool" onclick="batTatShareManHinh()">🖥️ Chia sẻ màn hình</button>
+            <button id="btn-cf-cam" class="btn-cf-tool" onclick="moiBatCamera()">📷 Camera</button>
+            <button id="btn-cf-screen" class="btn-cf-tool" onclick="moiShareManHinh()">🖥️ Chia sẻ màn hình</button>
             <button class="btn-cf-tool" style="background:#da373c;" onclick="xoaCuocTroChuyen()">🗑️ Dọn lag</button>
         </div>
     </div>
 
-    <!-- BODY CHIA ĐÔI -->
-    <div class="cf-body">
+    <div class="cf-body" id="cf-main-body">
         <div class="cf-chat-pane">
             <div id="cf-messages"></div>
-
-            <!-- FOOTER NHẬP TIN + ĐÍNH KÈM -->
             <div class="cf-footer">
                 <div id="paste-preview-bar" style="display:none; font-size:12px; color:#23a559;">
                     🖼️ Đã dán 1 ảnh từ bộ nhớ tạm — Bấm Enter để gửi! <button onclick="huyAnhDan()" style="color:#fa777c; background:none; border:none; cursor:pointer;">[Hủy]</button>
@@ -91,7 +55,6 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
                     <input type="text" id="cf-input" placeholder="Nhập tin nhắn hoặc dán ảnh (Ctrl+V)..." onkeypress="if(event.key==='Enter') guiTinRieng()">
                     <button class="btn-cf-tool" style="background:#5865f2; padding:0 18px;" onclick="guiTinRieng()">Gửi</button>
                 </div>
-                <!-- 2 nút cạnh nhau ngay dưới khung chat -->
                 <div class="cf-sub-tools">
                     <button class="btn-mini" onclick="document.getElementById('cf-file-picker').click()">📎 Gửi Ảnh / GIF / Nhạc / Video</button>
                     <button class="btn-mini" onclick="xoaCuocTroChuyen()">🧹 Xóa khung chat</button>
@@ -99,53 +62,104 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
                 </div>
             </div>
         </div>
-
-        <!-- KHU VỰC HIỂN THỊ CAMERA & CHIA SẺ MÀN HÌNH -->
         <div class="cf-media-pane" id="cf-media-grid"></div>
     </div>
-</div>
 
+    <div id="call-invite-modal">
+        <div class="invite-box">
+            <h3 style="color:#fff; margin-bottom:10px;" id="invite-title">Lời mời kết nối</h3>
+            <p style="color:#dbdee1; font-size:14px; margin-bottom:20px;" id="invite-desc"></p>
+            <div style="display:flex; gap:10px;">
+                <button onclick="phanHoiLoiMoi(true)" style="flex:1; padding:10px; background:#23a559; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Đồng ý</button>
+                <button onclick="phanHoiLoiMoi(false)" style="flex:1; padding:10px; background:#da373c; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Từ chối</button>
+            </div>
+        </div>
+    </div>
+</div>
 <script>
     let pastedImageBase64 = null;
     let localStream = null;
     let peerConn = null;
-    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+    let pendingCallType = null;
+    let incomingCallerSocket = null;
+    const rtcConfig = { iceServers: [{ urls: 'stun:https://google.com' }] };
 
     (function initChatFriend() {
         const me = window.App.user.username;
         const friend = window.App.targetFriend;
-        document.getElementById('cf-friend-title').innerText = `💬 ${friend.username}`;
+        document.getElementById('cf-friend-title').innerText = '💬 ' + friend.username;
 
-        // Tạo mã phòng riêng cố định bằng cách sắp xếp tên 2 người
         const sortedNames = [me, friend.username].sort();
-        const roomId = `private_${sortedNames[0]}_${sortedNames[1]}`;
+        const roomId = 'private_' + sortedNames[0] + '_' + sortedNames[1];
         window.App.currentRoom = roomId;
+
+        window.App.socket.emit('notify:clear_unread', friend.username);
         window.App.socket.emit('room:join', roomId);
 
-        // Bắt sự kiện dán ảnh trực tiếp từ Google (Ctrl + V)
         document.getElementById('cf-input').addEventListener('paste', async (e) => {
             const items = (e.clipboardData || e.originalEvent.clipboardData).items;
-            for (let i = 0; i < items.length; i++) {
-                if (items[i].type.indexOf('image') !== -1) {
-                    const file = items[i].getAsFile();
-                    pastedImageBase64 = await docFileSangBase64(file);
+            for (let item of items) {
+                if (item.type.indexOf('image') !== -1) {
+                    pastedImageBase64 = await docFileSangBase64(item.getAsFile());
                     document.getElementById('paste-preview-bar').style.display = 'block';
                 }
             }
         });
 
-        // Lắng nghe tin nhắn đến
+        window.App.socket.off('room:history');
+        window.App.socket.on('room:history', (data) => {
+            if (data.roomId === roomId) {
+                const box = document.getElementById('cf-messages');
+                box.innerHTML = '';
+                data.messages.forEach(msg => veTinNhan(msg));
+            }
+        });
+
         window.App.socket.off('chat:receive_message');
         window.App.socket.on('chat:receive_message', (msg) => {
-            if (msg.roomId === roomId) veTinNhan(msg);
+            if (msg.roomId === roomId) {
+                veTinNhan(msg);
+                window.App.socket.emit('notify:clear_unread', friend.username);
+            }
         });
 
         window.App.socket.off('chat:room_cleared');
         window.App.socket.on('chat:room_cleared', () => {
-            document.getElementById('cf-messages').innerHTML = '<div style="text-align:center; color:#949ba4; font-size:12px;">Cuộc trò chuyện đã được dọn sạch.</div>';
+            document.getElementById('cf-messages').innerHTML = '';
         });
 
-        // Lắng nghe tín hiệu WebRTC (Cam / Share màn hình)
+        window.App.socket.off('call:incoming_request');
+        window.App.socket.on('call:incoming_request', (data) => {
+            incomingCallerSocket = data.fromSocketId;
+            const typeText = data.callType === 'camera' ? 'bật Camera' : 'Chia sẻ màn hình';
+            document.getElementById('invite-title').innerText = '🔔 Lời mời từ ' + data.fromUser;
+            document.getElementById('invite-desc').innerText = data.fromUser + ' muốn ' + typeText + ' với bạn. Đồng ý không?';
+            document.getElementById('call-invite-modal').style.display = 'flex';
+        });
+
+        window.App.socket.off('call:response_result');
+        window.App.socket.on('call:response_result', (data) => {
+            if (data.accepted) {
+                if (pendingCallType === 'camera') batDauCameraSauDongY();
+                else if (pendingCallType === 'screen') batDauShareSauDongY();
+            } else {
+                alert(data.fromUser + ' đã từ chối lời mời kết nối!');
+                pendingCallType = null;
+            }
+        });
+
+        window.App.socket.off('room:user_joined');
+        window.App.socket.on('room:user_joined', async () => {
+            if (localStream) {
+                if (peerConn) peerConn.close();
+                taoKetNoiPeer();
+                localStream.getTracks().forEach(track => peerConn.addTrack(track, localStream));
+                const offer = await peerConn.createOffer();
+                await peerConn.setLocalDescription(offer);
+                window.App.socket.emit('webrtc:signal', { roomId: roomId, signalData: offer, type: 'offer' });
+            }
+        });
+
         window.App.socket.off('webrtc:signal');
         window.App.socket.on('webrtc:signal', async (data) => {
             if (!peerConn) taoKetNoiPeer();
@@ -164,6 +178,14 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
         });
     })();
 
+    function phanHoiLoiMoi(accepted) {
+        document.getElementById('call-invite-modal').style.display = 'none';
+        if (incomingCallerSocket) {
+            window.App.socket.emit('call:response', { toSocketId: incomingCallerSocket, accepted: accepted });
+            incomingCallerSocket = null;
+        }
+    }
+
     function docFileSangBase64(file) {
         return new Promise((resolve) => {
             const reader = new FileReader();
@@ -176,13 +198,6 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
         pastedImageBase64 = null;
         document.getElementById('paste-preview-bar').style.display = 'none';
     }
-
-    // Tự động nhận diện Link YouTube, TikTok, Web thành thẻ <a> bấm được
-    function formatLink(text) {
-        const urlRegex = /(https?:\/\/[^\s]+)/g;
-        return text.replace(urlRegex, (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
-    }
-
     function guiTinRieng() {
         const input = document.getElementById('cf-input');
         const text = input.value.trim();
@@ -195,7 +210,6 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
             mediaType: pastedImageBase64 ? 'image' : null,
             mediaData: pastedImageBase64
         });
-
         input.value = '';
         huyAnhDan();
     }
@@ -203,8 +217,7 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
     async function guiFileDinhKem(event) {
         const file = event.target.files[0];
         if (!file) return;
-        if (file.size > 14 * 1024 * 1024) return alert('Vui lòng chọn file dưới 14MB để tránh lag server!');
-
+        if (file.size > 14 * 1024 * 1024) return alert('Vui lòng chọn file dưới 14MB!');
         let mType = 'image';
         if (file.type.startsWith('audio/')) mType = 'audio';
         else if (file.type.startsWith('video/')) mType = 'video';
@@ -226,21 +239,45 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
         const row = document.createElement('div');
         row.className = 'msg-row' + (isMe ? ' me' : '');
 
-        const avHtml = msg.avatar ? `<img class="msg-av" src="${msg.avatar}">` : '';
-        
-        let mediaHtml = '';
-        if (msg.mediaType === 'image') mediaHtml = `<img class="msg-media" src="${msg.mediaData}">`;
-        else if (msg.mediaType === 'audio') mediaHtml = `<audio controls src="${msg.mediaData}" style="margin-top:6px; max-width:240px;"></audio>`;
-        else if (msg.mediaType === 'video') mediaHtml = `<video controls src="${msg.mediaData}" class="msg-media"></video>`;
+        if (msg.avatar) {
+            const av = document.createElement('img');
+            av.className = 'msg-av';
+            av.src = msg.avatar;
+            row.appendChild(av);
+        }
 
-        row.innerHTML = `
-            ${avHtml}
-            <div class="msg-bubble">
-                <div style="font-size:11px; opacity:0.75; margin-bottom:3px;">${msg.sender} • ${msg.time}</div>
-                <div>${formatLink(msg.text)}</div>
-                ${mediaHtml}
-            </div>
-        `;
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+
+        const meta = document.createElement('div');
+        meta.style.cssText = 'font-size:11px; opacity:0.75; margin-bottom:3px;';
+        meta.innerText = msg.sender + ' • ' + msg.time;
+        bubble.appendChild(meta);
+
+        const bodyText = document.createElement('div');
+        bodyText.innerHTML = msg.text.replace(/(https?:\/\/[^\s]+)/g, (u) => '<a href="' + u + '" target="_blank">' + u + '</a>');
+        bubble.appendChild(bodyText);
+
+        if (msg.mediaType === 'image') {
+            const img = document.createElement('img');
+            img.className = 'msg-media';
+            img.src = msg.mediaData;
+            bubble.appendChild(img);
+        } else if (msg.mediaType === 'audio') {
+            const aud = document.createElement('audio');
+            aud.controls = true;
+            aud.src = msg.mediaData;
+            aud.style.cssText = 'margin-top:6px; max-width:240px;';
+            bubble.appendChild(aud);
+        } else if (msg.mediaType === 'video') {
+            const vid = document.createElement('video');
+            vid.controls = true;
+            vid.src = msg.mediaData;
+            vid.className = 'msg-media';
+            bubble.appendChild(vid);
+        }
+
+        row.appendChild(bubble);
         box.appendChild(row);
         box.scrollTop = box.scrollHeight;
     }
@@ -249,46 +286,57 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
         window.App.socket.emit('chat:clear_room', window.App.currentRoom);
     }
 
-    // --- XỬ LÝ CAMERA & CHIA SẺ MÀN HÌNH (WEBRTC) ---
     function taoKetNoiPeer() {
         peerConn = new RTCPeerConnection(rtcConfig);
         peerConn.onicecandidate = (e) => {
-            if (e.candidate) {
-                window.App.socket.emit('webrtc:signal', { roomId: window.App.currentRoom, signalData: e.candidate, type: 'candidate' });
-            }
+            if (e.candidate) window.App.socket.emit('webrtc:signal', { roomId: window.App.currentRoom, signalData: e.candidate, type: 'candidate' });
         };
-        peerConn.ontrack = (e) => {
-            if (e.streams && e.streams[0]) {
-                hienKhungVideo('remote', window.App.targetFriend.username, e.streams[0], false);
-            }
-        };
+        peerConn.ontrack = (e) => hienKhungVideo('remote', window.App.targetFriend.username, e.streams[0], false);
     }
 
-    async function batTatCamera() {
+    function moiBatCamera() {
         if (localStream) return dungPhatMedia();
-        const batMic = confirm('Bạn có muốn truyền kèm ÂM THANH (Micro) khi bật Camera không?\n- OK: Bật Cam + Mic\n- Cancel: Chỉ bật Cam');
+        pendingCallType = 'camera';
+        window.App.socket.emit('call:request', { roomId: window.App.currentRoom, toUser: window.App.targetFriend.username, callType: 'camera' });
+        alert('Đã gửi lời mời bật Camera tới ' + window.App.targetFriend.username + '. Đang chờ đồng ý...');
+    }
+
+    function moiShareManHinh() {
+        if (localStream) return dungPhatMedia();
+        pendingCallType = 'screen';
+        window.App.socket.emit('call:request', { roomId: window.App.currentRoom, toUser: window.App.targetFriend.username, callType: 'screen' });
+        alert('Đã gửi lời mời Chia sẻ màn hình tới ' + window.App.targetFriend.username + '. Đang chờ đồng ý...');
+    }
+
+    async function batDauCameraSauDongY() {
+        const batMic = confirm('Đối phương đã đồng ý! Bạn có muốn truyền kèm ÂM THANH (Micro) không?');
         try {
-            localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: batMic });
+            localStream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+                audio: batMic
+            });
             batDauTruyenStream(localStream, '📷 Camera của bạn', 'btn-cf-cam');
         } catch (err) { alert('Không thể truy cập Camera/Mic!'); }
     }
 
-    async function batTatShareManHinh() {
-        if (localStream) return dungPhatMedia();
+    async function batDauShareSauDongY() {
         try {
-            localStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-            const videoTracks = localStream.getVideoTracks();
-            if (videoTracks && videoTracks[0]) {
-                videoTracks[0].onended = () => dungPhatMedia();
+            localStream = await navigator.mediaDevices.getDisplayMedia({
+                video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+                audio: true
+            });
+            const videoTrack = localStream.getVideoTracks()[0];
+            if (videoTrack) {
+                videoTrack.contentHint = 'detail';
+                videoTrack.onended = () => dungPhatMedia();
             }
             batDauTruyenStream(localStream, '🖥️ Màn hình của bạn', 'btn-cf-screen');
-        } catch (err) { console.log('Hủy chia sẻ màn hình'); }
+        } catch (err) { console.log(err); }
     }
 
     async function batDauTruyenStream(stream, label, btnId) {
         document.getElementById(btnId).classList.add('active');
         hienKhungVideo('local', label, stream, true);
-
         taoKetNoiPeer();
         stream.getTracks().forEach(track => peerConn.addTrack(track, stream));
         const offer = await peerConn.createOffer();
@@ -297,14 +345,9 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
     }
 
     function dungPhatMedia() {
-        if (localStream) {
-            localStream.getTracks().forEach(t => t.stop());
-            localStream = null;
-        }
-        if (peerConn) {
-            peerConn.close();
-            peerConn = null;
-        }
+        if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+        if (peerConn) { peerConn.close(); peerConn = null; }
+        pendingCallType = null;
         document.getElementById('btn-cf-cam').classList.remove('active');
         document.getElementById('btn-cf-screen').classList.remove('active');
         xoaKhungVideo('local');
@@ -312,14 +355,17 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
     }
 
     function hienKhungVideo(id, label, stream, isMuted) {
+        const body = document.getElementById('cf-main-body');
         const grid = document.getElementById('cf-media-grid');
+        body.classList.add('has-media');
         grid.style.display = 'grid';
+
         let card = document.getElementById('vcard-' + id);
         if (!card) {
             card = document.createElement('div');
             card.className = 'video-card';
             card.id = 'vcard-' + id;
-            card.innerHTML = `<video id="vid-${id}" autoplay playsinline ${isMuted ? 'muted' : ''}></video><div class="video-tag">${label}</div>`;
+            card.innerHTML = '<video id="vid-' + id + '" autoplay playsinline ' + (isMuted ? 'muted' : '') + '></video><div class="video-tag">' + label + '</div>';
             grid.appendChild(card);
         }
         document.getElementById('vid-' + id).srcObject = stream;
@@ -328,8 +374,12 @@ MÔ TẢ: Phòng chat riêng 1-1 đã fix toàn bộ lỗi mảng/cú pháp, h�
     function xoaKhungVideo(id) {
         const card = document.getElementById('vcard-' + id);
         if (card) card.remove();
+        const body = document.getElementById('cf-main-body');
         const grid = document.getElementById('cf-media-grid');
-        if (grid.children.length === 0) grid.style.display = 'none';
+        if (grid.children.length === 0) {
+            grid.style.display = 'none';
+            body.classList.remove('has-media');
+        }
     }
 
     function thoatPhongRieng() {
