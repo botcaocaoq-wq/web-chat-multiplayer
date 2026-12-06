@@ -1,3 +1,71 @@
+<style>
+.wc-wrapper { width: 100%; height: 100%; background: #313338; display: flex; flex-direction: column; overflow: hidden; }
+.wc-header { height: 56px; background: #2b2d31; padding: 0 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e1f22; flex-shrink: 0; }
+.wc-header-left { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: bold; white-space: nowrap; }
+.wc-header-right { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-wc { padding: 7px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; font-size: 12px; background: #383a40; white-space: nowrap; }
+.btn-wc:hover { background: #4e5058; }
+.btn-wc.active { background: #da373c; }
+.wc-body { flex: 1; display: flex; width: 100%; overflow: hidden; }
+.wc-chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 360px; overflow: hidden; }
+.wc-body.has-media .wc-chat-pane { flex: 0 0 380px; max-width: 380px; }
+.wc-media-pane { display: none; flex: 1; background: #1e1f22; padding: 12px; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); border-left: 1px solid #2b2d31; overflow: hidden; align-content: center; justify-items: center; }
+.video-card { position: relative; background: #000; border-radius: 10px; overflow: hidden; width: 100%; height: 100%; max-height: 75vh; display: flex; justify-content: center; align-items: center; }
+.video-card video { width: 100%; height: 100%; object-fit: contain; }
+.video-tag { position: absolute; bottom: 8px; left: 10px; background: rgba(0,0,0,0.7); color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 12px; }
+#wc-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.msg-row { display: flex; gap: 10px; max-width: 85%; }
+.msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
+.msg-av { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.msg-bubble { background: #2b2d31; padding: 10px 14px; border-radius: 10px; color: #dbdee1; word-break: break-word; }
+.msg-row.me .msg-bubble { background: #5865f2; color: #fff; }
+.msg-bubble a { color: #00a8fc; text-decoration: underline; }
+.msg-row.me .msg-bubble a { color: #fff; font-weight: bold; }
+.msg-media { max-width: 240px; max-height: 220px; border-radius: 8px; margin-top: 6px; display: block; }
+.sender-hover-zone { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; position: relative; }
+.btn-quick-add { display: none; background: #23a559; color: #fff; border: none; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; cursor: pointer; }
+.sender-hover-zone:hover .btn-quick-add, .sender-hover-zone:active .btn-quick-add { display: inline-block; }
+.wc-footer { background: #2b2d31; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+.wc-input-row { display: flex; gap: 8px; }
+#wc-input { flex: 1; padding: 11px 14px; border-radius: 8px; border: none; background: #383a40; color: #fff; outline: none; min-width: 0; }
+.wc-sub-tools { display: flex; gap: 10px; align-items: center; }
+.btn-mini { background: #383a40; color: #dbdee1; border: none; padding: 5px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+.btn-mini:hover { background: #4e5058; color: #fff; }
+</style>
+<div class="wc-wrapper">
+    <div class="wc-header">
+        <div class="wc-header-left">
+            <button class="btn-wc" onclick="thoatWorld()">← Menu</button>
+            <span>🌍 Chat World (Toàn Server)</span>
+        </div>
+        <div class="wc-header-right">
+            <button id="btn-wc-cam" class="btn-wc" onclick="batTatCamWorld()">📷 Camera</button>
+            <button id="btn-wc-screen" class="btn-wc" onclick="batTatScreenWorld()">🖥️ Chia sẻ màn hình</button>
+            <button class="btn-wc" style="background:#da373c;" onclick="xoaChatWorld()">🗑️ Dọn lag</button>
+        </div>
+    </div>
+
+    <div class="wc-body" id="wc-main-body">
+        <div class="wc-chat-pane">
+            <div id="wc-messages"></div>
+            <div class="wc-footer">
+                <div id="wc-paste-bar" style="display:none; font-size:12px; color:#23a559;">
+                    🖼️ Đã dán 1 ảnh — Bấm Enter để gửi! <button onclick="huyAnhDanWC()" style="color:#fa777c; background:none; border:none; cursor:pointer;">[Hủy]</button>
+                </div>
+                <div class="wc-input-row">
+                    <input type="text" id="wc-input" placeholder="Nhắn tin toàn server hoặc dán ảnh (Ctrl+V)..." onkeypress="if(event.key==='Enter') guiTinWorld()">
+                    <button class="btn-wc" style="background:#5865f2; padding:0 18px;" onclick="guiTinWorld()">Gửi</button>
+                </div>
+                <div class="wc-sub-tools">
+                    <button class="btn-mini" onclick="document.getElementById('wc-file-picker').click()">📎 Gửi Ảnh / GIF / Nhạc / Video</button>
+                    <button class="btn-mini" onclick="xoaChatWorld()">🧹 Xóa khung chat</button>
+                    <input type="file" id="wc-file-picker" accept="image/*,audio/*,video/*" style="display:none" onchange="guiFileWorld(event)">
+                </div>
+            </div>
+        </div>
+        <div class="wc-media-pane" id="wc-media-grid"></div>
+    </div>
+</div>
 <script>
     let wcPastedImg = null;
     let wcStream = null;
@@ -34,9 +102,7 @@
 
         window.App.chatSocket.off('world:clear');
         window.App.chatSocket.off('chat:room_cleared');
-        const clearHandler = () => {
-            document.getElementById('wc-messages').innerHTML = '';
-        };
+        const clearHandler = () => { document.getElementById('wc-messages').innerHTML = ''; };
         window.App.chatSocket.on('world:clear', clearHandler);
         window.App.chatSocket.on('chat:room_cleared', clearHandler);
 
