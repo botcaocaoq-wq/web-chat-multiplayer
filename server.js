@@ -3,20 +3,33 @@ const path = require('path');
 const fs = require('fs');
 const app = express();
 const http = require('http').createServer(app);
-const io = require('socket.io')(http);
+const io = require('socket.io')(http, {
+    cors: { origin: "*", methods: ["GET", "POST"] }
+});
 
-const PUBLIC_DIR = __dirname;
+const possibleDirs = [
+    __dirname,
+    path.join(__dirname, 'chat', 'all'),
+    path.join(__dirname, '..', 'chat', 'all')
+];
+const PUBLIC_DIR = possibleDirs.find(d => fs.existsSync(path.join(d, 'wold.html'))) || __dirname;
 const DB_FILE = path.join(__dirname, 'database.json');
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.static(PUBLIC_DIR));
 
 app.get('/', (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, 'wold.html'));
+    const file = path.join(PUBLIC_DIR, 'wold.html');
+    if (fs.existsSync(file)) return res.sendFile(file);
+    res.status(404).send('Khong tim thay wold.html tren GitHub!');
 });
 
 app.get('/chatall/:file', (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, req.params.file));
+    const subFile = path.join(PUBLIC_DIR, 'chatall', req.params.file);
+    const flatFile = path.join(PUBLIC_DIR, req.params.file);
+    if (fs.existsSync(subFile)) return res.sendFile(subFile);
+    if (fs.existsSync(flatFile)) return res.sendFile(flatFile);
+    res.status(404).send('Khong tim thay file: ' + req.params.file);
 });
 
 let db = { users: {} };
@@ -51,7 +64,6 @@ function broadcastOnlineList() {
     const onlineList = Object.keys(userSockets);
     io.emit('system:online_update', { count: onlineList.length, users: onlineList });
 }
-
 io.on('connection', (socket) => {
     broadcastOnlineList();
 
@@ -94,6 +106,7 @@ io.on('connection', (socket) => {
         });
         broadcastOnlineList();
     }
+
     socket.on('acc:update', (data, cb) => {
         const oldName = onlineUsers[socket.id];
         if (!oldName || !db.users[oldName]) return cb({ success: false, msg: 'Lỗi phiên đăng nhập!' });
