@@ -3,171 +3,242 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chat World - 3 Servers</title>
+    <title>Cổng Thế Giới - Sảnh Chat</title>
+    <script src="/socket.io/socket.io.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
-        body { background: #1e1f22; color: #dbdee1; height: 100vh; overflow: hidden; }
-        #app-viewport { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
-        .wold-card { background: #2b2d31; padding: 30px; border-radius: 16px; width: 350px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; box-shadow: 0 8px 25px rgba(0,0,0,0.5); }
-        .avatar-circle { width: 100px; height: 100px; border-radius: 50%; background: #383a40; border: 3px dashed #5865f2; display: flex; justify-content: center; align-items: center; cursor: pointer; overflow: hidden; }
-        .avatar-circle img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .wold-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #1e1f22; background: #1e1f22; color: #fff; outline: none; }
-        .btn-group { display: flex; gap: 10px; width: 100%; }
-        .btn-wold { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; color: #fff; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: #1e1f22; color: #f2f3f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+
+        /* Màn hình Cổng Thế Giới */
+        #authScreen { background: #2b2d31; padding: 32px 28px; border-radius: 16px; width: 92%; max-width: 380px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); text-align: center; }
+        #authScreen h2 { margin-bottom: 20px; font-size: 22px; color: #fff; }
+        .avatar-circle { width: 86px; height: 86px; border-radius: 50%; border: 2px dashed #5865f2; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; color: #949ba4; font-size: 13px; background: #1e1f22; }
+        .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+        .auth-input { width: 100%; padding: 12px 14px; border-radius: 8px; border: none; background: #e8f0fe; color: #111; font-size: 14px; margin-bottom: 14px; outline: none; }
+        .auth-btns { display: flex; gap: 10px; margin-top: 6px; }
+        .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; color: #fff; }
+        .btn-login { background: #5865f2; }
+        .btn-register { background: #23a559; }
+        #authMsg { color: #f23f43; font-size: 13px; margin-top: 12px; min-height: 18px; }
+
+        /* Giao diện Sảnh Chính sau khi vào */
+        #lobbyScreen { display: none; width: 100%; max-width: 900px; height: 92vh; background: #2b2d31; border-radius: 14px; overflow: hidden; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+        .topbar { background: #232428; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e1f22; }
+        .user-badge { display: flex; align-items: center; gap: 10px; font-weight: bold; }
+        .user-badge img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #5865f2; }
+        .btn-logout { background: #da373c; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+
+        .lobby-body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px; overflow-y: auto; }
+        @media (max-width: 680px) { .lobby-body { grid-template-columns: 1fr; } }
+        .card { background: #313338; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .card h3 { font-size: 16px; color: #fff; border-bottom: 1px solid #3f4147; padding-bottom: 8px; }
+        .btn-world { background: linear-gradient(135deg, #5865f2, #4752c4); color: #fff; border: none; padding: 14px; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; text-align: center; }
+        .list-item { display: flex; align-items: center; justify-content: space-between; background: #2b2d31; padding: 10px 12px; border-radius: 8px; }
+        .btn-sm { background: #23a559; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+        .btn-chat { background: #5865f2; }
     </style>
 </head>
 <body>
-    <div id="app-viewport">
-        <div class="wold-card">
-            <h2 style="color:#fff;">Cổng Thế Giới</h2>
-            <div class="avatar-circle" onclick="document.getElementById('avatar-file').click()">
-                <img id="avatar-preview" src="">
-                <span id="avatar-text" style="font-size:13px; color:#949ba4;">+ Chọn Avatar</span>
+    <!-- MÀN HÌNH ĐĂNG NHẬP -->
+    <div id="authScreen">
+        <h2>Cổng Thế Giới</h2>
+        <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="previewAvatar(this)">
+        <div class="avatar-circle" id="avatarPreview" onclick="document.getElementById('avatarInput').click()">+ Chọn Avatar</div>
+        <input type="text" id="usernameInput" class="auth-input" placeholder="Tên tài khoản...">
+        <input type="password" id="passwordInput" class="auth-input" placeholder="Mật khẩu...">
+        <div class="auth-btns">
+            <button class="btn btn-login" onclick="submitAuth('login')">Đăng nhập</button>
+            <button class="btn btn-register" onclick="submitAuth('register')">Tạo tài khoản</button>
+        </div>
+        <div id="authMsg"></div>
+    </div>
+
+    <!-- MÀN HÌNH SẢNH CHÍNH -->
+    <div id="lobbyScreen">
+        <div class="topbar">
+            <div class="user-badge">
+                <img id="myAvatarImg" src="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='%23fff'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-4 4-6 8-6s8 2 8 6'/></svg>">
+                <span id="myUsernameText">Người chơi</span>
+                <span id="onlineCounter" style="font-size:12px;color:#23a559;margin-left:8px;">● 1 online</span>
             </div>
-            <input type="file" id="avatar-file" accept="image/*" style="display:none" onchange="xuLyChonAvatar(event)">
-            <input type="text" id="wold-username" class="wold-input" placeholder="Nhập tên tài khoản...">
-            <input type="password" id="wold-password" class="wold-input" placeholder="Nhập mật khẩu...">
-            <div id="wold-msg" style="font-size:13px; color:#fa777c; min-height:18px;"></div>
-            <div class="btn-group">
-                <button class="btn-wold" style="background:#5865f2;" onclick="thucHienAuth('auth:login')">Đăng nhập</button>
-                <button class="btn-wold" style="background:#23a559;" onclick="thucHienAuth('auth:register')">Tạo tài khoản</button>
+            <button class="btn-logout" onclick="logout()">Đăng xuất</button>
+        </div>
+
+        <div class="lobby-body">
+            <div class="card">
+                <h3>🌍 Kênh Thế Giới & Bạn Bè</h3>
+                <button class="btn-world" onclick="openWorldChat()">🚀 Vào Chat World (Kênh Chung)</button>
+                <div style="font-size:13px;color:#b5bac1;margin-top:4px;">Danh sách bạn bè của bạn:</div>
+                <div id="friendList" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+
+            <div class="card">
+                <h3>👥 Người Chơi & Lời Mời Kết Bạn</h3>
+                <div id="requestList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                <div style="font-size:13px;color:#b5bac1;margin-top:4px;">Tất cả người chơi trên máy chủ:</div>
+                <div id="playerList" style="display:flex;flex-direction:column;gap:8px;"></div>
             </div>
         </div>
     </div>
-
-    <script src="/socket.io/socket.io.js"></script>
     <script>
-        const CHAT_SERVER_URL = 'https://onrender.com';
-        const NOTIFY_GROUP_SERVER_URL = 'https://onrender.com';
+        const socket = io();
+        let currentUser = null;
+        let selectedAvatar = '';
 
-        fetch(CHAT_SERVER_URL, { mode: 'no-cors' }).catch(() => {});
-        fetch(NOTIFY_GROUP_SERVER_URL, { mode: 'no-cors' }).catch(() => {});
-
-        window.App = {
-            socket: io(),
-            chatSocket: io(CHAT_SERVER_URL, { transports: ['websocket', 'polling'] }),
-            notifySocket: io(NOTIFY_GROUP_SERVER_URL, { transports: ['websocket', 'polling'] }),
-            user: null,
-            currentRoom: null,
-            targetFriend: null,
-            selectedAvatarBase64: '',
-            swRegistration: null,
-
-            ketNoiBaServer(user) {
-                this.user = user;
-                if (!this.user.unread) this.user.unread = [];
-                this.chatSocket.emit('register_identity', user.username);
-                this.notifySocket.emit('register_identity', user.username, (res) => {
-                    if (res && res.unread) this.user.unread = res.unread;
-                });
-            },
-
-            async loadPage(url) {
-                if (this.currentRoom) {
-                    this.chatSocket.emit('room:leave', this.currentRoom);
-                    this.currentRoom = null;
+        // 1. TỰ ĐỘNG KHÔI PHỤC ĐĂNG NHẬP NGAY KHI MỞ TRANG (KHÔNG BAO GIỜ VĂNG RA CỔNG)
+        function restoreSession() {
+            const raw = localStorage.getItem('currentUser');
+            if (!raw) return false;
+            try {
+                const saved = JSON.parse(raw);
+                if (saved && saved.username) {
+                    currentUser = saved;
+                    enterLobby(saved);
+                    socket.emit('register_identity', saved.username);
+                    socket.emit('menu:get_data', renderLobbyData);
+                    return true;
                 }
-                const res = await fetch(url);
-                if (!res.ok) return alert('Không tải được trang: ' + url);
-                const html = await res.text();
-                const viewport = document.getElementById('app-viewport');
-                viewport.innerHTML = html;
-                viewport.querySelectorAll('script').forEach(old => {
-                    const s = document.createElement('script');
-                    s.textContent = old.textContent;
-                    document.body.appendChild(s);
-                    old.remove();
-                });
-            },
-
-            compressImage(file) {
-                return new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        const img = new Image();
-                        img.onload = () => {
-                            const c = document.createElement('canvas');
-                            c.width = 128; c.height = 128;
-                            c.getContext('2d').drawImage(img, 0, 0, 128, 128);
-                            resolve(c.toDataURL('image/jpeg', 0.75));
-                        };
-                        img.src = e.target.result;
-                    };
-                    reader.readAsDataURL(file);
-                });
-            },
-
-            pushDesktopNotify(title, body, icon) {
-                if (Notification.permission === 'granted') {
-                    if (this.swRegistration && this.swRegistration.active) {
-                        this.swRegistration.active.postMessage({ type: 'SHOW_NOTIFICATION', payload: { title, body, icon } });
-                    } else {
-                        new Notification(title, { body, icon });
-                    }
-                }
-            }
-        };
-
-        window.App.chatSocket.on('connect', () => {
-            if (window.App.user) window.App.chatSocket.emit('register_identity', window.App.user.username);
-        });
-
-        window.App.notifySocket.on('connect', () => {
-            if (window.App.user) {
-                window.App.notifySocket.emit('register_identity', window.App.user.username, (res) => {
-                    if (res && res.unread) window.App.user.unread = res.unread;
-                });
-            }
-        });
-
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js').then(reg => { window.App.swRegistration = reg; }).catch(() => {});
+            } catch (e) {}
+            return false;
         }
 
-        window.App.notifySocket.on('notify:push_msg', (data) => {
-            if (window.App.currentRoom !== data.roomId || document.hidden) {
-                window.App.pushDesktopNotify('Tin nhắn mới từ ' + data.from, data.text, data.avatar);
+        window.addEventListener('DOMContentLoaded', restoreSession);
+        socket.on('connect', () => {
+            if (currentUser && currentUser.username) {
+                socket.emit('register_identity', currentUser.username);
+                socket.emit('menu:get_data', renderLobbyData);
+            } else {
+                restoreSession();
             }
         });
 
-        async function xuLyChonAvatar(e) {
-            const file = e.target.files[0];
+        function previewAvatar(input) {
+            const file = input.files[0];
             if (!file) return;
-            const b64 = await window.App.compressImage(file);
-            window.App.selectedAvatarBase64 = b64;
-            const img = document.getElementById('avatar-preview');
-            img.src = b64; img.style.display = 'block';
-            document.getElementById('avatar-text').style.display = 'none';
+            const reader = new FileReader();
+            reader.onload = () => {
+                selectedAvatar = reader.result;
+                document.getElementById('avatarPreview').innerHTML = `<img src="${selectedAvatar}">`;
+            };
+            reader.readAsDataURL(file);
         }
 
-        function thucHienAuth(type) {
-            const username = document.getElementById('wold-username').value;
-            const password = document.getElementById('wold-password').value;
-            window.App.socket.emit(type, { username, password, avatar: window.App.selectedAvatarBase64 }, (res) => {
-                if (res.success) {
-                    window.App.ketNoiBaServer(res.user);
-                    localStorage.setItem('chat_saved_acc', JSON.stringify({ username, password }));
-                    if (type === 'auth:register' && 'Notification' in window) Notification.requestPermission();
-                    window.App.loadPage('/menu.html');
-                } else {
-                    document.getElementById('wold-msg').innerText = res.msg;
+        function submitAuth(type) {
+            const username = document.getElementById('usernameInput').value.trim();
+            const password = document.getElementById('passwordInput').value;
+            const msgEl = document.getElementById('authMsg');
+            if (!username || !password) {
+                msgEl.innerText = 'Vui lòng nhập đầy đủ tài khoản và mật khẩu!';
+                return;
+            }
+            msgEl.style.color = '#b5bac1';
+            msgEl.innerText = 'Đang kết nối máy chủ...';
+
+            const eventName = type === 'register' ? 'auth:register' : 'auth:login';
+            socket.emit(eventName, { username, password, avatar: selectedAvatar }, (res) => {
+                if (!res || !res.success) {
+                    msgEl.style.color = '#f23f43';
+                    msgEl.innerText = (res && res.msg) ? res.msg : 'Đăng nhập thất bại!';
+                    return;
                 }
+                // LƯU CỨNG VÀO LOCALSTORAGE ĐỂ CHUYỂN TRANG KHÔNG BỊ MẤT
+                currentUser = res.user;
+                localStorage.setItem('currentUser', JSON.stringify(res.user));
+                localStorage.setItem('username', res.user.username);
+                enterLobby(res.user);
+                socket.emit('menu:get_data', renderLobbyData);
             });
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            const saved = localStorage.getItem('chat_saved_acc');
-            if (saved) {
-                try {
-                    const { username, password } = JSON.parse(saved);
-                    window.App.socket.emit('auth:login', { username, password }, (res) => {
-                        if (res.success) {
-                            window.App.ketNoiBaServer(res.user);
-                            window.App.loadPage('/menu.html');
-                        }
-                    });
-                } catch (e) {}
-            }
+        function enterLobby(user) {
+            document.getElementById('authScreen').style.display = 'none';
+            document.getElementById('lobbyScreen').style.display = 'flex';
+            document.getElementById('myUsernameText').innerText = user.username;
+            if (user.avatar) document.getElementById('myAvatarImg').src = user.avatar;
+        }
+
+        function logout() {
+            socket.emit('auth:logout');
+            localStorage.removeItem('currentUser');
+            localStorage.removeItem('username');
+            currentUser = null;
+            document.getElementById('lobbyScreen').style.display = 'none';
+            document.getElementById('authScreen').style.display = 'block';
+        }
+        // 2. ĐIỀU HƯỚNG SANG CHAT WORLD & CHAT RIÊNG KÈM TÊN NGƯỜI DÙNG
+        function openWorldChat() {
+            if (!currentUser) return restoreSession();
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            window.location.href = '/chatall/chatall.html?me=' + encodeURIComponent(currentUser.username);
+        }
+
+        function openFriendChat(friendName) {
+            if (!currentUser) return restoreSession();
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            const roomId = 'priv_' + [currentUser.username, friendName].sort().join('_');
+            window.location.href = `/chatall/chatfriend.html?me=${encodeURIComponent(currentUser.username)}&friend=${encodeURIComponent(friendName)}&room=${encodeURIComponent(roomId)}`;
+        }
+
+        function renderLobbyData(data) {
+            if (!data || !currentUser) return;
+            const friendList = document.getElementById('friendList');
+            const requestList = document.getElementById('requestList');
+            const playerList = document.getElementById('playerList');
+
+            friendList.innerHTML = (data.friends || []).length === 0
+                ? '<div style="font-size:13px;color:#888;">Chưa có bạn bè nào.</div>'
+                : data.friends.map(f => `
+                    <div class="list-item">
+                        <span>👤 ${f}</span>
+                        <button class="btn-sm btn-chat" onclick="openFriendChat('${f}')">Nhắn tin</button>
+                    </div>
+                `).join('');
+
+            requestList.innerHTML = (data.requests || []).map(r => `
+                <div class="list-item" style="border:1px solid #23a559;">
+                    <span>📩 <b>${r}</b> muốn kết bạn</span>
+                    <button class="btn-sm" onclick="acceptFriend('${r}')">Đồng ý</button>
+                </div>
+            `).join('');
+
+            playerList.innerHTML = (data.players || [])
+                .filter(p => p.username !== currentUser.username)
+                .map(p => {
+                    const isFriend = (data.friends || []).includes(p.username);
+                    return `
+                        <div class="list-item">
+                            <span>${p.online ? '🟢' : '⚪'} ${p.username}</span>
+                            ${isFriend
+                                ? `<button class="btn-sm btn-chat" onclick="openFriendChat('${p.username}')">Chat</button>`
+                                : `<button class="btn-sm" onclick="addFriend('${p.username}')">+ Kết bạn</button>`}
+                        </div>
+                    `;
+                }).join('');
+        }
+
+        function addFriend(target) {
+            socket.emit('friend:send_request', target, (res) => {
+                alert((res && res.msg) || 'Đã gửi lời mời kết bạn tới ' + target);
+            });
+        }
+
+        function acceptFriend(fromUser) {
+            socket.emit('friend:accept_request', fromUser, () => {
+                socket.emit('menu:get_data', renderLobbyData);
+            });
+        }
+
+        socket.on('system:online_update', (info) => {
+            document.getElementById('onlineCounter').innerText = `● ${info.count} online`;
+            if (currentUser) socket.emit('menu:get_data', renderLobbyData);
+        });
+
+        socket.on('notify:bell', () => {
+            if (currentUser) socket.emit('menu:get_data', renderLobbyData);
+        });
+
+        socket.on('friend:accepted', () => {
+            if (currentUser) socket.emit('menu:get_data', renderLobbyData);
         });
     </script>
 </body>
