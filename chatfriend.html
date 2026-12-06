@@ -35,7 +35,7 @@
     <div class="cf-header">
         <div class="cf-header-left">
             <button class="btn-cf-tool" onclick="thoatPhongRieng()">← Menu</button>
-            <span id="cf-friend-title">Đang chat với...</span>
+            <span id="cf-friend-title">Đang tải phòng chat...</span>
         </div>
         <div class="cf-header-right">
             <button id="btn-cf-cam" class="btn-cf-tool" onclick="moiBatCamera()">📷 Camera</button>
@@ -85,8 +85,20 @@
     const rtcConfig = { iceServers: [{ urls: 'stun:https://google.com' }] };
 
     (function initChatFriend() {
-        const me = window.App.user.username;
-        const friend = window.App.targetFriend;
+        const me = window.App.user ? window.App.user.username : null;
+        let friend = window.App.targetFriend;
+        if (!friend) {
+            try {
+                friend = JSON.parse(localStorage.getItem('chat_target_friend'));
+                window.App.targetFriend = friend;
+            } catch (e) {}
+        }
+
+        if (!me || !friend || !friend.username) {
+            window.App.loadPage('/menu.html');
+            return;
+        }
+
         document.getElementById('cf-friend-title').innerText = '💬 ' + friend.username;
 
         const sortedNames = [me, friend.username].sort();
