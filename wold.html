@@ -8,78 +8,64 @@
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
         body { background: #1e1f22; color: #dbdee1; height: 100vh; overflow: hidden; }
         #app-viewport { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
-
-        /* Giao diện thẻ Wold theo bản phác thảo */
-        .wold-card {
-            background: #2b2d31; padding: 35px 30px; border-radius: 16px; width: 360px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.6); text-align: center;
-            display: flex; flex-direction: column; align-items: center; gap: 16px;
-        }
-        .avatar-circle {
-            width: 110px; height: 110px; border-radius: 50%; background: #383a40;
-            border: 3px dashed #5865f2; display: flex; justify-content: center; align-items: center;
-            cursor: pointer; overflow: hidden; position: relative; transition: 0.2s;
-        }
+        .wold-card { background: #2b2d31; padding: 35px 30px; border-radius: 16px; width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+        .avatar-circle { width: 110px; height: 110px; border-radius: 50%; background: #383a40; border: 3px dashed #5865f2; display: flex; justify-content: center; align-items: center; cursor: pointer; overflow: hidden; position: relative; transition: 0.2s; }
         .avatar-circle:hover { border-color: #23a559; transform: scale(1.03); }
         .avatar-circle img { width: 100%; height: 100%; object-fit: cover; display: none; }
         .avatar-placeholder { font-size: 13px; color: #949ba4; padding: 10px; }
-
-        .wold-input {
-            width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #1e1f22;
-            background: #1e1f22; color: #fff; font-size: 15px; outline: none;
-        }
+        .wold-input { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #1e1f22; background: #1e1f22; color: #fff; font-size: 15px; outline: none; }
         .wold-input:focus { border-color: #5865f2; }
-
         .btn-group { display: flex; gap: 10px; width: 100%; margin-top: 5px; }
-        .btn-wold {
-            flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold;
-            font-size: 14px; cursor: pointer; color: #fff; transition: 0.2s;
-        }
+        .btn-wold { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; color: #fff; transition: 0.2s; }
         .btn-login { background: #5865f2; }
-        .btn-login:hover { background: #4752c4; }
         .btn-register { background: #23a559; }
-        .btn-register:hover { background: #1a8245; }
-
         #wold-msg { font-size: 13px; color: #fa777c; min-height: 18px; }
     </style>
 </head>
 <body>
-
     <div id="app-viewport">
         <div class="wold-card">
             <h2 style="color:#fff;">Cổng Thế Giới</h2>
-            
             <div class="avatar-circle" onclick="document.getElementById('avatar-file').click()" title="Bấm để chọn ảnh đại diện">
                 <img id="avatar-preview" src="" alt="Avatar">
                 <span class="avatar-placeholder" id="avatar-text">+ Chọn Avatar</span>
             </div>
             <input type="file" id="avatar-file" accept="image/*" style="display:none" onchange="xuLyChonAvatar(event)">
-
             <input type="text" id="wold-username" class="wold-input" placeholder="Nhập tên tài khoản...">
             <input type="password" id="wold-password" class="wold-input" placeholder="Nhập mật khẩu...">
-
             <div id="wold-msg"></div>
-
             <div class="btn-group">
                 <button class="btn-wold btn-login" onclick="thucHienAuth('auth:login')">Đăng nhập</button>
                 <button class="btn-wold btn-register" onclick="thucHienAuth('auth:register')">Tạo tài khoản</button>
             </div>
         </div>
     </div>
-
     <script src="/socket.io/socket.io.js"></script>
     <script>
+        const CHAT_SERVER_URL = 'https://onrender.com';
+        const NOTIFY_GROUP_SERVER_URL = 'https://onrender.com';
+
         window.App = {
             socket: io(),
+            chatSocket: io(CHAT_SERVER_URL),
+            notifySocket: io(NOTIFY_GROUP_SERVER_URL),
             user: null,
             currentRoom: null,
             targetFriend: null,
             selectedAvatarBase64: '',
             swRegistration: null,
 
+            ketNoiBaServer(user) {
+                this.user = user;
+                this.chatSocket.emit('register_identity', user.username);
+                this.notifySocket.emit('register_identity', user.username, (res) => {
+                    if (res && res.unread) this.user.unread = res.unread;
+                });
+            },
+
             async loadPage(url, callback) {
                 if (this.currentRoom) {
-                    this.socket.emit('room:leave', this.currentRoom);
+                    this.chatSocket.emit('room:leave', this.currentRoom);
                     this.currentRoom = null;
                 }
                 const res = await fetch(url);
@@ -136,9 +122,9 @@
             });
         }
 
-        window.App.socket.on('notify:push_msg', (data) => {
+        window.App.notifySocket.on('notify:push_msg', (data) => {
             if (window.App.currentRoom !== data.roomId || document.hidden) {
-                window.App.pushDesktopNotify(`Tin nhắn mới từ ${data.from}`, data.text, data.avatar);
+                window.App.pushDesktopNotify('Tin nhắn mới từ ' + data.from, data.text, data.avatar);
             }
         });
 
@@ -164,7 +150,7 @@
                 avatar: window.App.selectedAvatarBase64
             }, (res) => {
                 if (res.success) {
-                    window.App.user = res.user;
+                    window.App.ketNoiBaServer(res.user);
                     localStorage.setItem('chat_saved_acc', JSON.stringify({ username, password }));
                     if (eventType === 'auth:register' && 'Notification' in window) {
                         Notification.requestPermission();
@@ -182,7 +168,7 @@
                 const { username, password } = JSON.parse(saved);
                 window.App.socket.emit('auth:login', { username, password }, (res) => {
                     if (res.success) {
-                        window.App.user = res.user;
+                        window.App.ketNoiBaServer(res.user);
                         window.App.loadPage('/menu.html');
                     }
                 });
