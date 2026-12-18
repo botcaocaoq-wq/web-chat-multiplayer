@@ -1,4 +1,7 @@
+
 {
-  "users": {},
-  "groups": {}
+  "users": [],
+  "groups": [],
+  "worldMessages": [],
+  "groupMessages": []
 }
