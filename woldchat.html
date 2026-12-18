@@ -1,176 +1,553 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chat World</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
-        body { background: #1e1f22; color: #dbdee1; height: 100vh; overflow: hidden; }
-        #app-viewport { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
-        .wold-card { background: #2b2d31; padding: 30px; border-radius: 16px; width: 350px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; box-shadow: 0 8px 25px rgba(0,0,0,0.5); }
-        .avatar-circle { width: 100px; height: 100px; border-radius: 50%; background: #383a40; border: 3px dashed #5865f2; display: flex; justify-content: center; align-items: center; cursor: pointer; overflow: hidden; }
-        .avatar-circle img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .wold-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #1e1f22; background: #1e1f22; color: #fff; outline: none; }
-        .btn-group { display: flex; gap: 10px; width: 100%; }
-        .btn-wold { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; color: #fff; }
-        #server-status-bar { position: fixed; bottom: 6px; right: 10px; background: rgba(0,0,0,0.65); padding: 3px 10px; border-radius: 12px; font-size: 11px; color: #949ba4; z-index: 9999; pointer-events: none; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatX - World Chat</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c0c15;color:#eee;font-family:Arial,sans-serif}
+button,input{font:inherit}
+button{border:0;border-radius:9px;padding:10px 13px;background:#7655ed;color:white;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+.top{height:65px;background:#151522;border-bottom:1px solid #303044;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.logo{font-size:22px;font-weight:bold;color:#a991ff}
+.top-left{display:flex;align-items:center;gap:13px}
+.online{color:#64dc9b;font-size:13px}
+.back{background:#303044}
+.layout{height:calc(100vh - 65px);display:flex;flex-direction:column;max-width:1200px;margin:auto;padding:15px}
+.chat-head{padding:12px 15px;background:#171725;border:1px solid #303044;border-radius:12px 12px 0 0}
+.chat-head h2{margin:0 0 5px;font-size:19px}
+.chat-head p{margin:0;color:#999;font-size:13px}
+.messages{flex:1;overflow-y:auto;background:#12121e;border-left:1px solid #303044;border-right:1px solid #303044;padding:18px}
+.msg{display:flex;gap:10px;margin-bottom:18px;align-items:flex-start}
+.msg-avatar{width:37px;height:37px;border-radius:50%;object-fit:cover;background:#333;flex-shrink:0}
+.msg-content{max-width:min(75%,650px)}
+.msg-name{font-size:13px;color:#ad98ff;margin-bottom:5px}
+.msg-bubble{background:#222235;padding:11px 13px;border-radius:4px 13px 13px 13px;overflow-wrap:anywhere;line-height:1.5}
+.msg-bubble img,.msg-bubble video{display:block;max-width:100%;max-height:300px;border-radius:9px;margin-top:8px}
+.msg-bubble audio{max-width:100%;margin-top:8px}
+.msg-bubble a{color:#a991ff}
+.msg-time{font-size:11px;color:#777;margin-top:5px}
+.system{text-align:center;color:#999;font-size:12px;margin:12px}
+.composer{background:#171725;border:1px solid #303044;border-radius:0 0 12px 12px;padding:12px}
+.tools{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.tools button{background:#292940;padding:9px 11px;font-size:13px}
+.tools button:hover{background:#4c3a85}
+.write-row{display:flex;gap:9px;align-items:flex-end}
+#messageInput{flex:1;resize:none;min-height:45px;max-height:130px;background:#0e0e19;border:1px solid #39394f;color:white;border-radius:10px;padding:13px;outline:none}
+.send{height:45px;padding:0 20px}
+#fileInput{display:none}
+.emoji-panel{display:none;position:absolute;bottom:115px;left:20px;width:min(340px,90vw);height:330px;background:#202033;border:1px solid #45455e;border-radius:13px;padding:12px;z-index:5}
+.emoji-panel.show{display:block}
+#emojiSearch{width:100%;padding:10px;background:#11111d;border:1px solid #444;color:white;border-radius:8px;margin-bottom:10px}
+.emoji-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;overflow-y:auto;height:250px}
+.emoji-grid button{font-size:23px;padding:5px;background:transparent}
+.emoji-grid button:hover{background:#45405f}
+.preview-area{display:none;padding:10px;background:#222235;border-radius:10px;margin-bottom:10px}
+.preview-area video{max-width:220px;max-height:150px;border-radius:8px}
+.preview-area button{margin-left:8px}
+.modal{display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;z-index:20;padding:15px}
+.modal.show{display:flex}
+.dialog{width:min(400px,100%);background:#1b1b2b;border:1px solid #45455e;border-radius:15px;padding:22px}
+.dialog h3{margin-top:0}
+.dialog label{display:flex;align-items:center;gap:9px;margin:17px 0}
+.dialog input{width:auto}
+.dialog-actions{display:flex;gap:10px}
+.dialog-actions button{flex:1}
+.note{color:#aaa;font-size:12px;line-height:1.5}
+@media(max-width:600px){
+.layout{padding:7px;height:calc(100vh - 58px)}
+.top{height:58px;padding:0 12px}
+.msg-content{max-width:85%}
+.tools button{font-size:12px;padding:8px}
+.messages{padding:12px}
+}
+</style>
 </head>
 <body>
-    <div id="server-status-bar">S1: 🟡 | S2: 🟡 | S3: 🟡</div>
 
-    <div id="app-viewport">
-        <div class="wold-card">
-            <h2 style="color:#fff;">Cổng Thế Giới</h2>
-            <div class="avatar-circle" onclick="document.getElementById('avatar-file').click()">
-                <img id="avatar-preview" src="">
-                <span id="avatar-text" style="font-size:13px; color:#949ba4;">+ Chọn Avatar</span>
-            </div>
-            <input type="file" id="avatar-file" accept="image/*" style="display:none" onchange="xuLyChonAvatar(event)">
-            <input type="text" id="wold-username" class="wold-input" placeholder="Nhập tên tài khoản...">
-            <input type="password" id="wold-password" class="wold-input" placeholder="Nhập mật khẩu...">
-            <div id="wold-msg" style="font-size:13px; color:#fa777c; min-height:18px;"></div>
-            <div class="btn-group">
-                <button class="btn-wold" style="background:#5865f2;" onclick="thucHienAuth('auth:login')">Đăng nhập</button>
-                <button class="btn-wold" style="background:#23a559;" onclick="thucHienAuth('auth:register')">Tạo tài khoản</button>
-            </div>
-        </div>
+<header class="top">
+  <div class="top-left">
+    <button class="back" onclick="location.href='/wold.html'">←</button>
+    <div>
+      <div class="logo">ChatX</div>
+      <div class="online">● World Chat</div>
     </div>
-    <script src="/socket.io/socket.io.js"></script>
-    <script>
-        const CHAT_SERVER_URL = 'https://onrender.com';
-        const NOTIFY_GROUP_SERVER_URL = 'https://onrender.com';
+  </div>
+  <button class="back" onclick="loadMessages()">↻ Tải lại</button>
+</header>
 
-        const s1 = io();
-        const s2 = io(CHAT_SERVER_URL);
-        const s3 = io(NOTIFY_GROUP_SERVER_URL);
+<main class="layout">
+  <section class="chat-head">
+    <h2>🌍 World Chat</h2>
+    <p>Phòng trò chuyện chung của ChatX</p>
+  </section>
 
-        function updateStatusBar() {
-            const bar = document.getElementById('server-status-bar');
-            if (bar) bar.innerText = 'S1: ' + (s1.connected ? '🟢' : '🔴') + ' | S2: ' + (s2.connected ? '🟢' : '🟡') + ' | S3: ' + (s3.connected ? '🟢' : '🟡');
-        }
-        setInterval(updateStatusBar, 2000);
+  <section class="messages" id="messages">
+    <div class="system">Đang kết nối...</div>
+  </section>
 
-        window.App = {
-            socket: s1,
-            get chatSocket() { return s2.connected ? s2 : s1; },
-            get notifySocket() { return s3.connected ? s3 : s1; },
-            user: null,
-            currentRoom: null,
-            targetFriend: null,
-            selectedAvatarBase64: '',
-            swRegistration: null,
+  <section class="composer">
+    <div class="preview-area" id="mediaPreview">
+      <video id="localVideo" autoplay muted playsinline></video>
+      <span id="mediaLabel"></span>
+      <button class="back" onclick="stopMedia()">Dừng</button>
+    </div>
 
-            ketNoiBaServer(user) {
-                this.user = user;
-                if (!this.user.unread) this.user.unread = [];
-                s2.emit('register_identity', user.username);
-                s3.emit('register_identity', user.username, (res) => {
-                    if (res && res.unread) this.user.unread = res.unread;
-                });
-            },
+    <div class="tools">
+      <button onclick="chooseFile('image')">🖼 Ảnh</button>
+      <button onclick="chooseFile('gif')">GIF</button>
+      <button onclick="chooseFile('video')">🎬 Video</button>
+      <button onclick="chooseFile('audio')">🎵 Âm thanh</button>
+      <button onclick="chooseFile('file')">📎 File</button>
+      <button onclick="toggleEmoji()">😀 Emoji</button>
+      <button onclick="openMediaDialog('camera')">📷 Camera</button>
+      <button onclick="openMediaDialog('screen')">🖥 Chia sẻ màn hình</button>
+    </div>
 
-            async loadPage(url) {
-                if (this.currentRoom) {
-                    this.chatSocket.emit('room:leave', this.currentRoom);
-                    this.currentRoom = null;
-                }
-                const res = await fetch(url);
-                if (!res.ok) return alert('Không tải được trang: ' + url);
-                const html = await res.text();
-                const viewport = document.getElementById('app-viewport');
-                viewport.innerHTML = html;
-                viewport.querySelectorAll('script').forEach(old => {
-                    const s = document.createElement('script');
-                    s.textContent = old.textContent;
-                    document.body.appendChild(s);
-                    old.remove();
-                });
-            },
+    <div class="emoji-panel" id="emojiPanel">
+      <input id="emojiSearch" placeholder="Tìm emoji..." oninput="searchEmoji()">
+      <div class="emoji-grid" id="emojiGrid"></div>
+    </div>
 
-            compressImage(file) {
-                return new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        const img = new Image();
-                        img.onload = () => {
-                            const c = document.createElement('canvas');
-                            c.width = 128; c.height = 128;
-                            c.getContext('2d').drawImage(img, 0, 0, 128, 128);
-                            resolve(c.toDataURL('image/jpeg', 0.75));
-                        };
-                        img.src = e.target.result;
-                    };
-                    reader.readAsDataURL(file);
-                });
-            },
+    <input id="fileInput" type="file" onchange="handleFile(event)">
 
-            pushDesktopNotify(title, body, icon) {
-                if (Notification.permission === 'granted') {
-                    if (this.swRegistration && this.swRegistration.active) {
-                        this.swRegistration.active.postMessage({ type: 'SHOW_NOTIFICATION', payload: { title, body, icon } });
-                    } else {
-                        new Notification(title, { body, icon });
-                    }
-                }
-            }
-        };
+    <div class="write-row">
+      <textarea id="messageInput" placeholder="Nhập tin nhắn... (Ctrl + Enter để gửi)" rows="1"></textarea>
+      <button class="send" onclick="sendMessage()">Gửi ➤</button>
+    </div>
+    <p class="note">Bạn có thể dán ảnh đã sao chép bằng Ctrl + V.</p>
+  </section>
+</main>
 
-        s2.on('connect', () => { updateStatusBar(); if (window.App.user) s2.emit('register_identity', window.App.user.username); });
-        s3.on('connect', () => { updateStatusBar(); if (window.App.user) s3.emit('register_identity', window.App.user.username); });
+<div class="modal" id="mediaModal">
+  <div class="dialog">
+    <h3 id="mediaTitle">Chia sẻ</h3>
+    <p class="note">Chọn có lấy âm thanh cùng luồng chia sẻ hay không.</p>
+    <label><input type="checkbox" id="includeAudio"> Chia sẻ cả âm thanh</label>
+    <div class="dialog-actions">
+      <button class="back" onclick="closeMediaDialog()">Hủy</button>
+      <button onclick="startMedia()">Bắt đầu</button>
+    </div>
+  </div>
+</div>
 
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js').then(reg => { window.App.swRegistration = reg; }).catch(() => {});
-        }
+<script>
+let socket;
+let currentUser = null;
+let selectedFileType = "file";
+let activeStream = null;
+let mediaMode = null;
+let uploadedMedia = null;
 
-        const handlePushMsg = (data) => {
-            if (window.App.currentRoom !== data.roomId || document.hidden) {
-                window.App.pushDesktopNotify('Tin nhắn mới từ ' + data.from, data.text, data.avatar);
-            }
-        };
-        s1.on('notify:push_msg', handlePushMsg);
-        s3.on('notify:push_msg', handlePushMsg);
+const emojis = [
+["😀","grinning"],["😃","smiley"],["😄","smile"],["😁","grin"],
+["😆","laugh"],["😅","sweat"],["🤣","rofl"],["😂","joy"],
+["🙂","slightly smiling"],["🙃","upside down"],["😉","wink"],
+["😊","blush"],["😍","heart eyes"],["🥰","smiling hearts"],
+["😘","kiss"],["😎","sunglasses"],["🤔","thinking"],
+["😴","sleep"],["😭","cry"],["😡","angry"],["🤯","exploding"],
+["🥳","party"],["😱","scream"],["🤗","hug"],
+["👍","thumbs up"],["👎","thumbs down"],["👏","clap"],
+["🙏","pray"],["❤️","red heart"],["🧡","orange heart"],
+["💛","yellow heart"],["💚","green heart"],["💙","blue heart"],
+["💜","purple heart"],["🔥","fire"],["✨","sparkles"],
+["⭐","star"],["💯","hundred"],["🎉","party popper"],
+["🎮","game"],["🚀","rocket"],["💀","skull"],
+["👀","eyes"],["🐱","cat"],["🐶","dog"],["🍕","pizza"],
+["⚽","football"],["🎵","music"],["🌍","earth"]
+];
 
-        async function xuLyChonAvatar(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const b64 = await window.App.compressImage(file);
-            window.App.selectedAvatarBase64 = b64;
-            const img = document.getElementById('avatar-preview');
-            img.src = b64; img.style.display = 'block';
-            document.getElementById('avatar-text').style.display = 'none';
-        }
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
 
-        function thucHienAuth(type) {
-            const username = document.getElementById('wold-username').value;
-            const password = document.getElementById('wold-password').value;
-            s1.emit(type, { username, password, avatar: window.App.selectedAvatarBase64 }, (res) => {
-                if (res.success) {
-                    window.App.ketNoiBaServer(res.user);
-                    localStorage.setItem('chat_saved_acc', JSON.stringify({ username, password }));
-                    if (type === 'auth:register' && 'Notification' in window) Notification.requestPermission();
-                    window.App.loadPage('/menu.html');
-                } else {
-                    document.getElementById('wold-msg').innerText = res.msg;
-                }
-            });
-        }
+async function api(url, options={}) {
+  const response = await fetch(url,{
+    credentials:"include",
+    ...options,
+    headers:{
+      ...(options.body instanceof FormData ? {} : {"Content-Type":"application/json"}),
+      ...(options.headers || {})
+    }
+  });
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error || data.message || "Có lỗi xảy ra");
+  return data;
+}
 
-        window.addEventListener('DOMContentLoaded', () => {
-            const saved = localStorage.getItem('chat_saved_acc');
-            if (saved) {
-                try {
-                    const { username, password } = JSON.parse(saved);
-                    s1.emit('auth:login', { username, password }, (res) => {
-                        if (res.success) {
-                            window.App.ketNoiBaServer(res.user);
-                            window.App.loadPage('/menu.html');
-                        }
-                    });
-                } catch (e) {}
-            }
+async function init() {
+  try {
+    const data = await api("/api/me");
+    currentUser = data.user || data;
+
+    if(!currentUser || !currentUser.id) {
+      location.href="/acc.html";
+      return;
+    }
+
+    await loadMessages();
+
+    socket = io({
+      withCredentials:true
+    });
+
+    socket.on("connect",()=>{
+      socket.emit("world:join");
+      addSystem("Đã kết nối World Chat.");
+    });
+
+    socket.on("connect_error",()=>{
+      addSystem("Không thể kết nối máy chủ chat.");
+    });
+
+    socket.on("world:message",message=>{
+      renderMessage(message);
+    });
+
+    socket.on("world:reset",()=>{
+      document.getElementById("messages").innerHTML="";
+      addSystem("World Chat đã được làm mới.");
+    });
+
+  } catch(error) {
+    location.href="/acc.html";
+  }
+}
+
+async function loadMessages() {
+  try {
+    const data = await api("/api/world/messages");
+    const list = Array.isArray(data) ? data : (data.messages || []);
+    const area = document.getElementById("messages");
+    area.innerHTML="";
+    list.forEach(renderMessage);
+    area.scrollTop=area.scrollHeight;
+  } catch(error) {
+    addSystem("Không tải được tin nhắn: "+error.message);
+  }
+}
+
+function addSystem(text) {
+  const area=document.getElementById("messages");
+  const div=document.createElement("div");
+  div.className="system";
+  div.textContent=text;
+  area.appendChild(div);
+  area.scrollTop=area.scrollHeight;
+}
+
+function renderMessage(message) {
+  if(!message) return;
+
+  const area=document.getElementById("messages");
+
+  // Tránh hiển thị trùng tin nhắn do server gửi lại
+  if(message.id && document.querySelector('[data-message-id="'+CSS.escape(String(message.id))+'"]')) return;
+
+  const row=document.createElement("div");
+  row.className="msg";
+  if(message.id) row.dataset.messageId=message.id;
+
+  const avatar=document.createElement("img");
+  avatar.className="msg-avatar";
+  avatar.src=message.avatar || message.user?.avatar || "";
+  avatar.alt="Avatar";
+
+  const content=document.createElement("div");
+  content.className="msg-content";
+
+  const name=document.createElement("div");
+  name.className="msg-name";
+  name.textContent=message.username || message.user?.username || "Người dùng";
+
+  const bubble=document.createElement("div");
+  bubble.className="msg-bubble";
+
+  if(message.text) {
+    const text=document.createElement("div");
+    text.innerHTML=linkify(escapeHTML(message.text).replace(/\n/g,"<br>"));
+    bubble.appendChild(text);
+  }
+
+  const attachment=message.attachment;
+
+  if(attachment && attachment.url) {
+    const url=String(attachment.url);
+    const type=attachment.type || "file";
+
+    if(type==="image" || type==="gif") {
+      const img=document.createElement("img");
+      img.src=url;
+      img.alt=attachment.name || "Ảnh";
+      bubble.appendChild(img);
+    } else if(type==="video") {
+      const video=document.createElement("video");
+      video.src=url;
+      video.controls=true;
+      video.playsInline=true;
+      bubble.appendChild(video);
+    } else if(type==="audio") {
+      const audio=document.createElement("audio");
+      audio.src=url;
+      audio.controls=true;
+      bubble.appendChild(audio);
+    } else {
+      const link=document.createElement("a");
+      link.href=url;
+      link.target="_blank";
+      link.rel="noopener";
+      link.textContent="📎 "+(attachment.name || "Tải tệp");
+      bubble.appendChild(link);
+    }
+  }
+
+  const time=document.createElement("div");
+  time.className="msg-time";
+  time.textContent=message.createdAt
+    ? new Date(message.createdAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})
+    : "";
+
+  content.append(name,bubble,time);
+  row.append(avatar,content);
+  area.appendChild(row);
+  area.scrollTop=area.scrollHeight;
+}
+
+function linkify(text) {
+  return text.replace(
+    /(https?:\/\/[^\s<]+)/g,
+    '<a href="$1" target="_blank" rel="noopener">$1</a>'
+  );
+}
+
+function sendSocketMessage(payload) {
+  if(!socket || !socket.connected) {
+    addSystem("Bạn chưa kết nối được máy chủ.");
+    return;
+  }
+  socket.emit("world:message",payload);
+}
+
+function sendMessage() {
+  const input=document.getElementById("messageInput");
+  const text=input.value.trim();
+
+  if(!text && !uploadedMedia) return;
+
+  sendSocketMessage({
+    text,
+    attachment:uploadedMedia
+  });
+
+  input.value="";
+  uploadedMedia=null;
+  document.getElementById("fileInput").value="";
+}
+
+function chooseFile(type) {
+  selectedFileType=type;
+  const input=document.getElementById("fileInput");
+
+  const accept={
+    image:"image/*",
+    gif:"image/gif",
+    video:"video/*",
+    audio:"audio/*",
+    file:".pdf,.txt,.doc,.docx,.zip,.rar,.mp3,.wav,.mp4,.png,.jpg,.jpeg"
+  };
+
+  input.accept=accept[type] || "*/*";
+  input.click();
+}
+
+async function handleFile(event) {
+  const file=event.target.files[0];
+  if(!file) return;
+
+  try {
+    const form=new FormData();
+    form.append("file",file);
+
+    const result=await api("/api/upload",{
+      method:"POST",
+      body:form
+    });
+
+    const url=result.url || result.file?.url || result.path;
+    if(!url) throw new Error("Server không trả về đường dẫn file.");
+
+    let type=selectedFileType;
+
+    if(file.type.startsWith("image/")) {
+      type=file.type==="image/gif" ? "gif" : "image";
+    } else if(file.type.startsWith("video/")) {
+      type="video";
+    } else if(file.type.startsWith("audio/")) {
+      type="audio";
+    }
+
+    uploadedMedia={
+      type,
+      url,
+      name:file.name
+    };
+
+    document.getElementById("messageInput").placeholder =
+      "Đã đính kèm "+file.name+" - nhập lời nhắn hoặc bấm Gửi...";
+    showPreview(file);
+  } catch(error) {
+    addSystem("Tải file thất bại: "+error.message);
+  }
+}
+
+function showPreview(file) {
+  const area=document.getElementById("mediaPreview");
+  const label=document.getElementById("mediaLabel");
+  const video=document.getElementById("localVideo");
+  video.style.display="none";
+  label.textContent="Đã chọn: "+file.name;
+  area.style.display="block";
+}
+
+function toggleEmoji() {
+  document.getElementById("emojiPanel").classList.toggle("show");
+  searchEmoji();
+}
+
+function searchEmoji() {
+  const query=document.getElementById("emojiSearch").value.toLowerCase();
+  const grid=document.getElementById("emojiGrid");
+  grid.innerHTML="";
+
+  emojis.filter(item=>item[1].includes(query) || item[0].includes(query))
+  .forEach(item=>{
+    const button=document.createElement("button");
+    button.textContent=item[0];
+    button.title=item[1];
+    button.onclick=()=>{
+      const input=document.getElementById("messageInput");
+      input.value+=item[0];
+      input.focus();
+    };
+    grid.appendChild(button);
+  });
+}
+
+function openMediaDialog(mode) {
+  mediaMode=mode;
+  document.getElementById("mediaTitle").textContent =
+    mode==="camera" ? "Chia sẻ camera" : "Chia sẻ màn hình";
+  document.getElementById("mediaModal").classList.add("show");
+}
+
+function closeMediaDialog() {
+  document.getElementById("mediaModal").classList.remove("show");
+}
+
+async function startMedia() {
+  const includeAudio=document.getElementById("includeAudio").checked;
+  closeMediaDialog();
+
+  try {
+    stopMedia();
+
+    if(mediaMode==="camera") {
+      activeStream=await navigator.mediaDevices.getUserMedia({
+        video:true,
+        audio:includeAudio
+      });
+    } else {
+      activeStream=await navigator.mediaDevices.getDisplayMedia({
+        video:true,
+        audio:includeAudio
+      });
+    }
+
+    const video=document.getElementById("localVideo");
+    video.srcObject=activeStream;
+    video.style.display="block";
+
+    document.getElementById("mediaLabel").textContent =
+      mediaMode==="camera"
+      ? "Camera đang hoạt động trên thiết bị của bạn."
+      : "Màn hình đang được ghi hình trên thiết bị của bạn.";
+
+    document.getElementById("mediaPreview").style.display="block";
+
+    activeStream.getVideoTracks()[0].addEventListener("ended",stopMedia);
+
+  } catch(error) {
+    addSystem("Không thể bắt đầu chia sẻ: "+error.message);
+  }
+}
+
+function stopMedia() {
+  if(activeStream) {
+    activeStream.getTracks().forEach(track=>track.stop());
+    activeStream=null;
+  }
+
+  const video=document.getElementById("localVideo");
+  video.srcObject=null;
+  video.style.display="none";
+  document.getElementById("mediaPreview").style.display="none";
+}
+
+document.getElementById("messageInput").addEventListener("keydown",event=>{
+  if(event.key==="Enter" && event.ctrlKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+document.addEventListener("paste",async event=>{
+  const items=event.clipboardData?.items;
+  if(!items) return;
+
+  for(const item of items) {
+    if(item.type.startsWith("image/")) {
+      const file=item.getAsFile();
+      if(!file) continue;
+
+      selectedFileType=file.type==="image/gif" ? "gif" : "image";
+      const input=document.getElementById("fileInput");
+
+      try {
+        const form=new FormData();
+        form.append("file",file,"clipboard-image");
+        const result=await api("/api/upload",{
+          method:"POST",
+          body:form
         });
-    </script>
+
+        const url=result.url || result.file?.url || result.path;
+        if(!url) throw new Error("Server không trả về đường dẫn ảnh.");
+
+        uploadedMedia={
+          type:selectedFileType,
+          url,
+          name:"Ảnh đã dán"
+        };
+
+        showPreview(file);
+        addSystem("Đã nhận ảnh từ clipboard. Bấm Gửi để gửi ảnh.");
+      } catch(error) {
+        addSystem("Không tải được ảnh clipboard: "+error.message);
+      }
+      break;
+    }
+  }
+});
+
+window.addEventListener("beforeunload",stopMedia);
+
+init();
+</script>
 </body>
 </html>

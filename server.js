@@ -4,8 +4,9 @@ const http = require("http");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const multer = require("multer");
-const fs = require("fs");
 const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
 const { Server } = require("socket.io");
 
 const app = express();
@@ -18,586 +19,544 @@ const DB_FILE = path.join(__dirname, "database.json");
 const UPLOAD_DIR = path.join(ROOT, "uploads");
 
 if (!fs.existsSync(UPLOAD_DIR)) {
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-if (!fs.existsSync(DB_FILE)) {
-    fs.writeFileSync(DB_FILE, JSON.stringify({
-        users: [],
-        groups: [],
-        worldMessages: [],
-        groupMessages: []
-    }, null, 2));
+function loadDB() {
+  try {
+    const data = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+    return {
+      users: data.users || [],
+      groups: data.groups || [],
+      worldMessages: data.worldMessages || [],
+      groupMessages: data.groupMessages || []
+    };
+  } catch {
+    return {
+      users: [],
+      groups: [],
+      worldMessages: [],
+      groupMessages: []
+    };
+  }
 }
 
-function readDB() {
-    try {
-        const data = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
-        return {
-            users: data.users || [],
-            groups: data.groups || [],
-            worldMessages: data.worldMessages || [],
-            groupMessages: data.groupMessages || []
-        };
-    } catch {
-        throw new Error("Không đọc được database.json");
-    }
-}
-
-let db = readDB();
-let saveQueue = Promise.resolve();
+let db = loadDB();
 
 function saveDB() {
-    const snapshot = JSON.stringify(db, null, 2);
-    saveQueue = saveQueue.then(() =>
-        fs.promises.writeFile(DB_FILE, snapshot, "utf8")
-    );
-    return saveQueue;
+  const temp = DB_FILE + ".tmp";
+  fs.writeFileSync(temp, JSON.stringify(db, null, 2));
+  fs.renameSync(temp, DB_FILE);
+}
+
+const onlineUsers = new Map();
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    avatar: user.avatar || "",
+    isAdmin: !!user.isAdmin,
+    online: onlineUsers.has(user.id)
+  };
 }
 
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 const sessionMiddleware = session({
-    secret: process.env.SESSION_SECRET || "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        maxAge: 7 * 24 * 60 * 60 * 1000
-    }
+  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  }
 });
 
 app.use(sessionMiddleware);
-
 io.engine.use(sessionMiddleware);
+
+// Không công khai mã nguồn server hoặc database.
+app.use("/sever", (req, res) => res.sendStatus(404));
 
 app.use("/uploads", express.static(UPLOAD_DIR));
 app.use(express.static(ROOT));
 
 const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, UPLOAD_DIR),
-    filename: (req, file, cb) => {
-        const ext = path.extname(file.originalname).toLowerCase();
-        cb(null, `${Date.now()}-${require("crypto").randomUUID()}${ext}`);
-    }
+  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, crypto.randomUUID() + ext);
+  }
 });
 
-const allowedExtensions = new Set([
-    ".png", ".jpg", ".jpeg", ".webp", ".gif",
-    ".mp4", ".webm", ".mp3", ".wav", ".ogg",
-    ".pdf", ".txt", ".zip"
+const allowedTypes = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif"
 ]);
 
 const upload = multer({
-    storage,
-    limits: { fileSize: 20 * 1024 * 1024 },
-    fileFilter: (req, file, cb) => {
-        const ext = path.extname(file.originalname).toLowerCase();
-        if (!allowedExtensions.has(ext)) {
-            return cb(new Error("Định dạng file không được hỗ trợ."));
-        }
-        cb(null, true);
-    }
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    cb(null, allowedTypes.has(file.mimetype));
+  }
 });
 
-function currentUser(req) {
-    if (!req.session.userId) return null;
-    return db.users.find(u => u.id === req.session.userId) || null;
-}
-
-function publicUser(user) {
-    return {
-        id: user.id,
-        username: user.username,
-        avatar: user.avatar || "",
-        online: onlineUsers.has(user.id)
-    };
-}
-
 function requireLogin(req, res, next) {
-    const user = currentUser(req);
-    if (!user) return res.status(401).json({ error: "Bạn chưa đăng nhập." });
-    req.user = user;
-    next();
+  const user = db.users.find(u => u.id === req.session.userId);
+  if (!user) return res.status(401).json({ error: "Bạn chưa đăng nhập." });
+  req.user = user;
+  next();
 }
 
 function requireAdmin(req, res, next) {
-    if (!req.user.isAdmin) {
-        return res.status(403).json({ error: "Bạn không có quyền Admin." });
-    }
-    next();
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: "Bạn không có quyền admin." });
+  }
+  next();
 }
 
-function makeId() {
-    return require("crypto").randomUUID();
+function findGroup(groupId) {
+  return db.groups.find(g => g.id === groupId);
 }
 
-const onlineUsers = new Map();
-const userSockets = new Map();
-
-function groupForUser(groupId, userId) {
-    return db.groups.find(g =>
-        g.id === groupId && g.members.includes(userId)
-    );
+function isMember(group, userId) {
+  return group && group.members.includes(userId);
 }
 
-// ---------------- AUTH ----------------
+function requireGroupMember(req, res, next) {
+  const group = findGroup(req.params.id);
+  if (!isMember(group, req.user.id)) {
+    return res.status(403).json({ error: "Bạn không thuộc group này." });
+  }
+  req.group = group;
+  next();
+}
 
+app.get("/", (req, res) => {
+  res.sendFile(path.join(ROOT, "acc.html"));
+});
+
+// Đăng ký
 app.post("/api/register", async (req, res) => {
-    try {
-        const username = String(req.body.username || "").trim();
-        const password = String(req.body.password || "");
-        const avatar = String(req.body.avatar || "");
-
-        if (username.length < 3 || username.length > 24) {
-            return res.status(400).json({
-                error: "Tên tài khoản phải từ 3 đến 24 ký tự."
-            });
-        }
-
-        if (password.length < 8 || password.length > 128) {
-            return res.status(400).json({
-                error: "Mật khẩu phải từ 8 đến 128 ký tự."
-            });
-        }
-
-        if (db.users.some(u =>
-            u.username.toLowerCase() === username.toLowerCase()
-        )) {
-            return res.status(409).json({
-                error: "Tên tài khoản đã tồn tại."
-            });
-        }
-
-        const passwordHash = await bcrypt.hash(password, 12);
-
-        const user = {
-            id: makeId(),
-            username,
-            passwordHash,
-            avatar,
-            isAdmin: false,
-            createdAt: Date.now()
-        };
-
-        db.users.push(user);
-        await saveDB();
-
-        req.session.userId = user.id;
-
-        res.json({
-            success: true,
-            user: publicUser(user)
-        });
-    } catch (error) {
-        res.status(500).json({ error: "Không thể tạo tài khoản." });
-    }
-});
-
-app.post("/api/login", async (req, res) => {
-    try {
-        const username = String(req.body.username || "").trim();
-        const password = String(req.body.password || "");
-
-        const user = db.users.find(u =>
-            u.username.toLowerCase() === username.toLowerCase()
-        );
-
-        if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-            return res.status(401).json({
-                error: "Tên đăng nhập hoặc mật khẩu không đúng."
-            });
-        }
-
-        req.session.userId = user.id;
-
-        res.json({
-            success: true,
-            user: publicUser(user)
-        });
-    } catch {
-        res.status(500).json({ error: "Lỗi đăng nhập." });
-    }
-});
-
-app.post("/api/logout", requireLogin, (req, res) => {
-    req.session.destroy(() => {
-        res.json({ success: true });
-    });
-});
-
-app.get("/api/me", requireLogin, (req, res) => {
-    res.json({ user: publicUser(req.user) });
-});
-
-// ---------------- ACCOUNT SETTINGS ----------------
-
-app.patch("/api/account", requireLogin, async (req, res) => {
+  try {
     const username = String(req.body.username || "").trim();
-    const avatar = req.body.avatar;
+    const password = String(req.body.password || "");
+    const avatar = String(req.body.avatar || "");
 
-    if (username) {
-        if (username.length < 3 || username.length > 24) {
-            return res.status(400).json({ error: "Tên không hợp lệ." });
-        }
-
-        const exists = db.users.some(u =>
-            u.id !== req.user.id &&
-            u.username.toLowerCase() === username.toLowerCase()
-        );
-
-        if (exists) {
-            return res.status(409).json({ error: "Tên đã được sử dụng." });
-        }
-
-        req.user.username = username;
+    if (username.length < 3 || username.length > 24) {
+      return res.status(400).json({ error: "Tên phải từ 3 đến 24 ký tự." });
     }
 
-    if (typeof avatar === "string") {
-        req.user.avatar = avatar.slice(0, 500);
+    if (password.length < 6 || password.length > 128) {
+      return res.status(400).json({ error: "Mật khẩu phải từ 6 đến 128 ký tự." });
     }
 
-    if (req.body.password) {
-        if (String(req.body.password).length < 8) {
-            return res.status(400).json({
-                error: "Mật khẩu mới cần ít nhất 8 ký tự."
-            });
-        }
-
-        req.user.passwordHash = await bcrypt.hash(
-            String(req.body.password), 12
-        );
+    if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+      return res.status(409).json({ error: "Tên tài khoản đã tồn tại." });
     }
 
-    await saveDB();
-    res.json({ success: true, user: publicUser(req.user) });
-});
+    const passwordHash = await bcrypt.hash(password, 12);
 
-// ---------------- UPLOAD ----------------
-
-app.post("/api/upload", requireLogin, upload.single("file"), (req, res) => {
-    if (!req.file) {
-        return res.status(400).json({ error: "Chưa chọn file." });
-    }
-
-    res.json({
-        success: true,
-        url: "/uploads/" + req.file.filename,
-        filename: req.file.originalname,
-        size: req.file.size
-    });
-});
-
-// ---------------- WORLD CHAT ----------------
-
-app.get("/api/world/messages", requireLogin, (req, res) => {
-    res.json({ messages: db.worldMessages });
-});
-
-// ---------------- GROUPS ----------------
-
-app.get("/api/groups", requireLogin, (req, res) => {
-    const groups = db.groups
-        .filter(g => g.members.includes(req.user.id))
-        .map(g => ({
-            id: g.id,
-            name: g.name,
-            image: g.image,
-            ownerId: g.ownerId,
-            members: g.members.length
-        }));
-
-    res.json({ groups });
-});
-
-app.post("/api/groups", requireLogin, async (req, res) => {
-    const name = String(req.body.name || "").trim();
-    const image = String(req.body.image || "");
-
-    if (name.length < 2 || name.length > 40) {
-        return res.status(400).json({
-            error: "Tên nhóm phải từ 2 đến 40 ký tự."
-        });
-    }
-
-    const group = {
-        id: makeId(),
-        name,
-        image: image.slice(0, 500),
-        ownerId: req.user.id,
-        members: [req.user.id],
-        createdAt: Date.now()
+    const user = {
+      id: crypto.randomUUID(),
+      username,
+      passwordHash,
+      avatar,
+      isAdmin: false,
+      disabled: false,
+      createdAt: new Date().toISOString()
     };
 
-    db.groups.push(group);
-    await saveDB();
+    db.users.push(user);
+    saveDB();
 
-    res.json({ success: true, group });
+    req.session.userId = user.id;
+
+    res.json({ success: true, user: publicUser(user) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Không thể tạo tài khoản." });
+  }
 });
 
-app.post("/api/groups/:id/join", requireLogin, async (req, res) => {
-    const group = db.groups.find(g => g.id === req.params.id);
+// Đăng nhập
+app.post("/api/login", async (req, res) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "");
 
-    if (!group) {
-        return res.status(404).json({ error: "Không tìm thấy nhóm." });
-    }
-
-    if (!group.members.includes(req.user.id)) {
-        group.members.push(req.user.id);
-        await saveDB();
-    }
-
-    res.json({ success: true });
-});
-
-app.delete("/api/groups/:id", requireLogin, async (req, res) => {
-    const group = db.groups.find(g => g.id === req.params.id);
-
-    if (!group) {
-        return res.status(404).json({ error: "Không tìm thấy nhóm." });
-    }
-
-    if (group.ownerId !== req.user.id && !req.user.isAdmin) {
-        return res.status(403).json({
-            error: "Chỉ chủ nhóm hoặc Admin được xóa nhóm."
-        });
-    }
-
-    db.groups = db.groups.filter(g => g.id !== group.id);
-    db.groupMessages = db.groupMessages.filter(
-        m => m.groupId !== group.id
+    const user = db.users.find(
+      u => u.username.toLowerCase() === username.toLowerCase()
     );
 
-    io.to(`group:${group.id}`).emit("group:deleted", {
-        groupId: group.id
-    });
-
-    await saveDB();
-    res.json({ success: true });
-});
-
-app.get("/api/groups/:id/messages", requireLogin, (req, res) => {
-    const group = groupForUser(req.params.id, req.user.id);
-
-    if (!group) {
-        return res.status(403).json({ error: "Bạn chưa tham gia nhóm." });
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      return res.status(401).json({ error: "Sai tên tài khoản hoặc mật khẩu." });
     }
 
-    const messages = db.groupMessages.filter(
-        m => m.groupId === group.id
-    );
+    if (user.disabled) {
+      return res.status(403).json({ error: "Tài khoản đã bị khóa." });
+    }
 
-    res.json({ messages });
+    req.session.userId = user.id;
+    res.json({ success: true, user: publicUser(user) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Lỗi đăng nhập." });
+  }
 });
 
-// ---------------- ADMIN ----------------
+// Kiểm tra tài khoản hiện tại
+app.get("/api/me", requireLogin, (req, res) => {
+  res.json({ user: publicUser(req.user) });
+});
 
-app.get("/api/admin/users", requireLogin, requireAdmin, (req, res) => {
+// Đăng xuất
+app.post("/api/logout", requireLogin, (req, res) => {
+  const id = req.user.id;
+  req.session.destroy(() => {
+    onlineUsers.delete(id);
+    io.emit("users:online", [...onlineUsers.values()]);
+    res.json({ success: true });
+  });
+});
+
+// Sửa thông tin tài khoản
+app.patch("/api/account", requireLogin, async (req, res) => {
+  try {
+    const { username, password, avatar } = req.body;
+
+    if (username !== undefined) {
+      const name = String(username).trim();
+
+      if (name.length < 3 || name.length > 24) {
+        return res.status(400).json({ error: "Tên phải từ 3 đến 24 ký tự." });
+      }
+
+      const exists = db.users.some(
+        u => u.id !== req.user.id &&
+        u.username.toLowerCase() === name.toLowerCase()
+      );
+
+      if (exists) return res.status(409).json({ error: "Tên đã được sử dụng." });
+      req.user.username = name;
+    }
+
+    if (password !== undefined && password !== "") {
+      if (String(password).length < 6) {
+        return res.status(400).json({ error: "Mật khẩu tối thiểu 6 ký tự." });
+      }
+      req.user.passwordHash = await bcrypt.hash(String(password), 12);
+    }
+
+    if (avatar !== undefined) {
+      req.user.avatar = String(avatar);
+    }
+
+    saveDB();
+    res.json({ success: true, user: publicUser(req.user) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Không thể cập nhật tài khoản." });
+  }
+});
+
+// Upload ảnh
+app.post("/api/upload", requireLogin, (req, res) => {
+  upload.single("file")(req, res, error => {
+    if (error) {
+      return res.status(400).json({ error: "File không hợp lệ hoặc quá lớn." });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ error: "Chưa chọn ảnh." });
+    }
+
     res.json({
-        users: db.users.map(publicUser)
+      success: true,
+      url: "/uploads/" + req.file.filename
     });
+  });
 });
 
-app.post("/api/admin/users/:id/moderate", requireLogin, requireAdmin,
-    (req, res) => {
-        const target = db.users.find(u => u.id === req.params.id);
+// World Chat
+app.get("/api/world/messages", requireLogin, (req, res) => {
+  res.json({ messages: db.worldMessages });
+});
 
-        if (!target) {
-            return res.status(404).json({ error: "Không tìm thấy người dùng." });
-        }
+// Danh sách group của người dùng
+app.get("/api/groups", requireLogin, (req, res) => {
+  const groups = db.groups
+    .filter(g => g.members.includes(req.user.id))
+    .map(g => ({
+      ...g,
+      members: g.members.length
+    }));
 
-        const action = req.body.action;
+  res.json({ groups });
+});
 
-        if (!["mute", "camera-off", "unmute"].includes(action)) {
-            return res.status(400).json({ error: "Lệnh không hợp lệ." });
-        }
+// Tạo group: mỗi tài khoản tối đa một group
+app.post("/api/groups", requireLogin, (req, res) => {
+  const alreadyCreated = db.groups.some(g => g.ownerId === req.user.id);
 
-        io.to(`user:${target.id}`).emit("admin:moderate", { action });
+  if (alreadyCreated) {
+    return res.status(400).json({ error: "Bạn đã tạo một group rồi." });
+  }
 
-        res.json({ success: true });
-    }
-);
+  const name = String(req.body.name || "").trim();
+  const image = String(req.body.image || "");
 
-app.delete("/api/admin/messages/:id", requireLogin, requireAdmin,
-    async (req, res) => {
-        const id = req.params.id;
-        const before = db.groupMessages.length;
+  if (name.length < 2 || name.length > 40) {
+    return res.status(400).json({ error: "Tên group phải từ 2 đến 40 ký tự." });
+  }
 
-        db.groupMessages = db.groupMessages.filter(m => m.id !== id);
+  const group = {
+    id: crypto.randomUUID(),
+    name,
+    image,
+    ownerId: req.user.id,
+    members: [req.user.id],
+    createdAt: new Date().toISOString()
+  };
 
-        if (before === db.groupMessages.length) {
-            return res.status(404).json({ error: "Không tìm thấy tin nhắn." });
-        }
+  db.groups.push(group);
+  saveDB();
 
-        io.emit("message:deleted", { id });
-        await saveDB();
+  res.json({ success: true, group });
+});
 
-        res.json({ success: true });
-    }
-);
+// Tham gia group bằng ID
+app.post("/api/groups/:id/join", requireLogin, (req, res) => {
+  const group = findGroup(req.params.id);
 
-// ---------------- SOCKET.IO ----------------
+  if (!group) return res.status(404).json({ error: "Không tìm thấy group." });
 
+  if (!group.members.includes(req.user.id)) {
+    group.members.push(req.user.id);
+    saveDB();
+  }
+
+  res.json({ success: true, group });
+});
+
+// Xóa group: chỉ chủ group hoặc admin
+app.delete("/api/groups/:id", requireLogin, (req, res) => {
+  const group = findGroup(req.params.id);
+
+  if (!group) return res.status(404).json({ error: "Không tìm thấy group." });
+
+  if (group.ownerId !== req.user.id && !req.user.isAdmin) {
+    return res.status(403).json({ error: "Bạn không có quyền xóa group." });
+  }
+
+  db.groups = db.groups.filter(g => g.id !== group.id);
+  db.groupMessages = db.groupMessages.filter(m => m.groupId !== group.id);
+
+  saveDB();
+  io.to("group:" + group.id).emit("group:deleted", { groupId: group.id });
+
+  res.json({ success: true });
+});
+
+// Tin nhắn group
+app.get("/api/groups/:id/messages", requireLogin, requireGroupMember, (req, res) => {
+  const messages = db.groupMessages.filter(m => m.groupId === req.group.id);
+  res.json({ messages });
+});
+
+// Xóa tin nhắn group: chủ tin nhắn, chủ group hoặc admin
+app.delete("/api/groups/:id/messages/:messageId", requireLogin, requireGroupMember, (req, res) => {
+  const message = db.groupMessages.find(
+    m => m.id === req.params.messageId && m.groupId === req.group.id
+  );
+
+  if (!message) return res.status(404).json({ error: "Không tìm thấy tin nhắn." });
+
+  if (
+    message.userId !== req.user.id &&
+    req.group.ownerId !== req.user.id &&
+    !req.user.isAdmin
+  ) {
+    return res.status(403).json({ error: "Bạn không có quyền xóa tin nhắn." });
+  }
+
+  db.groupMessages = db.groupMessages.filter(m => m.id !== message.id);
+  saveDB();
+
+  io.to("group:" + req.group.id).emit("group:message-deleted", {
+    groupId: req.group.id,
+    messageId: message.id
+  });
+
+  res.json({ success: true });
+});
+
+// Admin: danh sách người dùng
+app.get("/api/admin/users", requireLogin, requireAdmin, (req, res) => {
+  res.json({
+    users: db.users.map(publicUser)
+  });
+});
+
+// Admin: khóa/mở khóa tài khoản
+app.patch("/api/admin/users/:id/moderate", requireLogin, requireAdmin, (req, res) => {
+  const user = db.users.find(u => u.id === req.params.id);
+
+  if (!user) return res.status(404).json({ error: "Không tìm thấy người dùng." });
+
+  user.disabled = !!req.body.disabled;
+  saveDB();
+
+  if (user.disabled) {
+    const socketId = onlineUsers.get(user.id)?.socketId;
+    if (socketId) io.to(socketId).emit("account:disabled");
+  }
+
+  res.json({ success: true, user: publicUser(user) });
+});
+
+// Admin: xóa tin nhắn
+app.delete("/api/admin/messages/:id", requireLogin, requireAdmin, (req, res) => {
+  const id = req.params.id;
+  const before = db.worldMessages.length + db.groupMessages.length;
+
+  db.worldMessages = db.worldMessages.filter(m => m.id !== id);
+  db.groupMessages = db.groupMessages.filter(m => m.id !== id);
+
+  const after = db.worldMessages.length + db.groupMessages.length;
+
+  if (before === after) {
+    return res.status(404).json({ error: "Không tìm thấy tin nhắn." });
+  }
+
+  saveDB();
+  io.emit("message:deleted", { messageId: id });
+
+  res.json({ success: true });
+});
+
+// Socket.IO xác thực bằng session
 io.use((socket, next) => {
-    const userId = socket.request.session?.userId;
-    const user = db.users.find(u => u.id === userId);
+  const userId = socket.request.session?.userId;
+  const user = db.users.find(u => u.id === userId);
 
-    if (!user) return next(new Error("Bạn cần đăng nhập."));
-    socket.user = user;
-    next();
+  if (!user || user.disabled) {
+    return next(new Error("Bạn chưa đăng nhập hoặc tài khoản bị khóa."));
+  }
+
+  socket.user = user;
+  next();
 });
 
 io.on("connection", socket => {
-    const user = socket.user;
-    const userId = user.id;
+  const user = socket.user;
 
-    socket.join(`user:${userId}`);
+  onlineUsers.set(user.id, {
+    id: user.id,
+    username: user.username,
+    avatar: user.avatar,
+    socketId: socket.id
+  });
 
-    onlineUsers.set(userId, {
-        username: user.username,
-        lastSeen: Date.now()
-    });
+  io.emit("users:online", [...onlineUsers.values()].map(u => ({
+    id: u.id,
+    username: u.username,
+    avatar: u.avatar
+  })));
 
-    if (!userSockets.has(userId)) userSockets.set(userId, new Set());
-    userSockets.get(userId).add(socket.id);
+  socket.on("world:join", () => {
+    socket.join("world");
+    socket.emit("world:history", db.worldMessages);
+  });
 
-    io.emit("users:online", Array.from(onlineUsers.entries()).map(
-        ([id, info]) => ({ id, username: info.username })
-    ));
+  socket.on("world:message", data => {
+    const text = String(data?.text || "").slice(0, 5000);
+    const attachment = data?.attachment || null;
 
-    socket.on("world:join", () => {
-        socket.join("world");
-    });
+    if (!text.trim() && !attachment) return;
 
-    socket.on("world:message", async data => {
-        const text = String(data?.text || "").slice(0, 3000);
-        const attachment = data?.attachment || null;
+    const message = {
+      id: crypto.randomUUID(),
+      userId: user.id,
+      username: user.username,
+      avatar: user.avatar || "",
+      text,
+      attachment,
+      createdAt: new Date().toISOString()
+    };
 
-        if (!text.trim() && !attachment) return;
+    db.worldMessages.push(message);
+    saveDB();
+    io.to("world").emit("world:message", message);
+  });
 
-        const message = {
-            id: makeId(),
-            userId,
-            username: user.username,
-            avatar: user.avatar,
-            text,
-            attachment,
-            createdAt: Date.now()
-        };
+  socket.on("group:join", groupId => {
+    const group = findGroup(String(groupId));
 
-        db.worldMessages.push(message);
-        await saveDB();
+    if (!isMember(group, user.id)) return;
 
-        io.to("world").emit("world:message", message);
-    });
+    socket.join("group:" + group.id);
 
-    socket.on("group:join", groupId => {
-        if (typeof groupId !== "string") return;
-        if (!groupForUser(groupId, userId)) return;
-        socket.join(`group:${groupId}`);
-    });
-
-    socket.on("group:message", async data => {
-        const groupId = String(data?.groupId || "");
-        const group = groupForUser(groupId, userId);
-
-        if (!group) return;
-
-        const text = String(data?.text || "").slice(0, 3000);
-        const attachment = data?.attachment || null;
-
-        if (!text.trim() && !attachment) return;
-
-        const message = {
-            id: makeId(),
-            groupId,
-            userId,
-            username: user.username,
-            avatar: user.avatar,
-            text,
-            attachment,
-            createdAt: Date.now()
-        };
-
-        db.groupMessages.push(message);
-        await saveDB();
-
-        io.to(`group:${groupId}`).emit("group:message", message);
-    });
-
-    socket.on("group:delete-message", async data => {
-        const groupId = String(data?.groupId || "");
-        const messageId = String(data?.messageId || "");
-        const group = groupForUser(groupId, userId);
-
-        if (!group) return;
-
-        const message = db.groupMessages.find(m =>
-            m.id === messageId && m.groupId === groupId
-        );
-
-        if (!message) return;
-
-        if (message.userId !== userId && group.ownerId !== userId &&
-            !user.isAdmin) return;
-
-        db.groupMessages = db.groupMessages.filter(
-            m => m.id !== messageId
-        );
-
-        await saveDB();
-
-        io.to(`group:${groupId}`).emit("message:deleted", {
-            id: messageId
-        });
-    });
-
-    socket.on("disconnect", () => {
-        const sockets = userSockets.get(userId);
-
-        if (sockets) {
-            sockets.delete(socket.id);
-
-            if (sockets.size === 0) {
-                userSockets.delete(userId);
-                onlineUsers.delete(userId);
-            }
-        }
-
-        io.emit("users:online", Array.from(onlineUsers.entries()).map(
-            ([id, info]) => ({ id, username: info.username })
-        ));
-    });
-});
-
-// World Chat: xóa tin nhắn cũ hơn 5 phút.
-// Group Chat không bị xóa theo bộ đếm này.
-setInterval(async () => {
-    const cutoff = Date.now() - 5 * 60 * 1000;
-    const oldLength = db.worldMessages.length;
-
-    db.worldMessages = db.worldMessages.filter(
-        message => message.createdAt >= cutoff
+    socket.emit(
+      "group:history",
+      db.groupMessages.filter(m => m.groupId === group.id)
     );
+  });
 
-    if (oldLength !== db.worldMessages.length) {
-        await saveDB();
-        io.to("world").emit("world:reset");
+  socket.on("group:message", data => {
+    const group = findGroup(String(data?.groupId || ""));
+
+    if (!isMember(group, user.id)) return;
+
+    const text = String(data?.text || "").slice(0, 5000);
+    const attachment = data?.attachment || null;
+
+    if (!text.trim() && !attachment) return;
+
+    const message = {
+      id: crypto.randomUUID(),
+      groupId: group.id,
+      userId: user.id,
+      username: user.username,
+      avatar: user.avatar || "",
+      text,
+      attachment,
+      createdAt: new Date().toISOString()
+    };
+
+    db.groupMessages.push(message);
+    saveDB();
+
+    io.to("group:" + group.id).emit("group:message", message);
+  });
+
+  socket.on("disconnect", () => {
+    if (onlineUsers.get(user.id)?.socketId === socket.id) {
+      onlineUsers.delete(user.id);
     }
-}, 30 * 1000);
 
-app.get("/", (req, res) => {
-    res.sendFile(path.join(ROOT, "acc.html"));
+    io.emit("users:online", [...onlineUsers.values()].map(u => ({
+      id: u.id,
+      username: u.username,
+      avatar: u.avatar
+    })));
+  });
 });
 
-app.use((err, req, res, next) => {
-    console.error(err.message);
-    res.status(400).json({ error: err.message || "Có lỗi xảy ra." });
-});
+// Xóa World Chat mỗi 5 phút
+setInterval(() => {
+  db.worldMessages = [];
+  saveDB();
+  io.to("world").emit("world:reset");
+}, 5 * 60 * 1000);
 
 server.listen(PORT, () => {
-    console.log(`ChatX đang chạy tại http://localhost:${PORT}`);
+  console.log(`ChatX server đang chạy tại http://localhost:${PORT}`);
 });
