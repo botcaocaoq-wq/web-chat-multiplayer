@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatX - Admin group</title>
+<link rel="icon" href="/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,600;0,800;1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/common.css">
+<style>
+  .wrap{max-width:1000px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+  .bar{display:flex;align-items:center;gap:12px;padding:12px 16px}
+  .bar h2{margin:0;flex:1;font-size:1.3rem}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{padding:14px}.box h3{margin:0 0 10px;font-size:1.05rem}
+  .list{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
+  .it{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:var(--panel2);border:1px solid rgba(143,61,255,.35);flex-wrap:wrap}
+  .it .n{flex:1;min-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .it .ops{display:flex;gap:6px;flex-wrap:wrap}
+  .stat{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  @media(max-width:820px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar hud">
+    <a class="icon-btn" id="back" href="/wold.html">←</a>
+    <h2 class="glow-title" id="ttl">🛡️ Admin</h2>
+    <a class="btn sm" id="toChat">💬 Vào chat</a>
+  </div>
+  <div class="cols">
+    <section class="box hud">
+      <h3>👥 Thành viên group</h3>
+      <div class="muted" style="font-size:.82rem;margin-bottom:8px">Tắt camera/mic sẽ có hiệu lực ngay nếu người đó đang chia sẻ trong group.</div>
+      <div class="list" id="members"></div>
+    </section>
+    <section class="box hud">
+      <h3>🌍 Tất cả người đã tham gia web</h3>
+      <div class="stat"><span class="tag" id="stOn">0 online</span><span class="tag" id="stAll">0 người</span></div>
+      <input class="input" id="sq" placeholder="Tìm người dùng…" style="margin-bottom:10px">
+      <div class="list" id="all"></div>
+    </section>
+  </div>
+  <section class="box hud">
+    <h3>⚠️ Quản trị nhóm</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn danger" id="clear">🧹 Xóa toàn bộ tin nhắn</button>
+      <button class="btn danger" id="delGroup">🗑️ Xóa group</button>
+    </div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script src="/common.js"></script>
+<script>
+const CX = ChatX, S = CX.socket, esc = CX.esc, $ = (s) => document.querySelector(s);
+const gid = new URLSearchParams(location.search).get('id');
+if (!gid) location.replace('/wold.html');
+CX.currentRoom = gid;
+let me = null, group = null, players = [], on = new Set();
+$('#back').href = $('#toChat').href = '/chatall/groupchat.html?id=' + encodeURIComponent(gid || '');
+$('#back').href = '/wold.html';
+
+CX.start();
+CX.onLogin((u) => { me = u.username; load(); });
+function load() {
+  S.emit('menu:get_data', (d) => {
+    players = d.players || []; on = new Set(players.filter((p) => p.online).map((p) => p.username));
+    group = (d.groups || []).find((g) => g.id === gid);
+    if (!group) { CX.toast('Group không tồn tại', { type: 'err' }); return setTimeout(() => CX.go('/wold.html'), 1200); }
+    if (group.admin !== me) { CX.toast('Bạn không phải Admin của group này', { type: 'err' }); return setTimeout(() => CX.go('/wold.html'), 1200); }
+    draw();
+  });
+}
+function signal(type, data) { S.emit('webrtc:signal', { roomId: gid, type, signalData: data }); }
+function off(target, what) {
+  signal('admin_off', { target, what });
+  CX.toast('Đã gửi lệnh tắt ' + (what === 'cam' ? 'camera' : 'mic') + ' tới ' + target);
+}
+function row(p, ops) {
+  return '<div class="it">' + CX.avatar(p.avatar, p.username, 'sm') + '<span class="n"><i class="dot ' + (on.has(p.username) ? 'on' : '') + '"></i>' + esc(p.username) + (group.admin === p.username ? ' <span class="tag">admin</span>' : '') + '</span><span class="ops">' + ops + '</span></div>';
+}
+function draw() {
+  $('#ttl').textContent = '🛡️ Admin · ' + group.name;
+  const mem = group.members.map((m) => players.find((p) => p.username === m) || { username: m });
+  $('#members').innerHTML = mem.map((p) => row(p, p.username === me ? '' :
+    '<button class="btn sm" data-cam="' + esc(p.username) + '">📷 Tắt cam</button><button class="btn sm" data-mic="' + esc(p.username) + '">🎤 Tắt mic</button><button class="btn sm danger" data-kick="' + esc(p.username) + '">🚫 Kick</button>')).join('');
+  const q = CX.norm($('#sq').value.trim());
+  const all = players.filter((p) => CX.norm(p.username).includes(q)).sort((a, b) => (on.has(b.username) - on.has(a.username)) || a.username.localeCompare(b.username));
+  $('#all').innerHTML = all.map((p) => row(p, group.members.includes(p.username) ? '<span class="tag">đã trong group</span>' : '<button class="btn sm primary" data-inv="' + esc(p.username) + '">➕ Mời</button>')).join('') || '<span class="muted">Không có ai.</span>';
+  $('#stOn').textContent = on.size + ' online'; $('#stAll').textContent = players.length + ' người';
+  document.querySelectorAll('[data-cam]').forEach((b) => (b.onclick = () => off(b.dataset.cam, 'cam')));
+  document.querySelectorAll('[data-mic]').forEach((b) => (b.onclick = () => off(b.dataset.mic, 'mic')));
+  document.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => CX.confirm('Kick thành viên?', 'Đưa "' + b.dataset.kick + '" ra khỏi group?', 'Kick', () => act('kick', b.dataset.kick), true)));
+  document.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = () => { act('invite', b.dataset.inv); b.disabled = true; }));
+}
+function act(action, targetUser) {
+  S.emit('group:admin_action', { admin: me, groupId: gid, action, targetUser }, (r) => {
+    if (r && r.success) { CX.toast(action === 'kick' ? 'Đã kick ' + targetUser : 'Đã mời ' + targetUser + ' — họ sẽ nhận thông báo'); load(); }
+    else CX.toast((r && r.msg) || 'Thao tác thất bại', { type: 'err' });
+  });
+}
+$('#sq').oninput = () => group && draw();
+S.on('system:online_update', (d) => { on = new Set(d.users || []); players.forEach((p) => (p.online = on.has(p.username))); if (group) draw(); });
+S.on('group:updated', load);
+S.on('group:room_info', (g) => { if (g.id === gid) { group = Object.assign({}, group, g); draw(); } });
+$('#clear').onclick = () => CX.confirm('Xóa tin nhắn?', 'Toàn bộ tin nhắn trong group sẽ bị xóa.', 'Xóa hết', () => { S.emit('chat:clear_room', gid); CX.toast('Đã xóa toàn bộ tin nhắn'); }, true);
+$('#delGroup').onclick = () => CX.confirm('Xóa group?', 'Group sẽ bị xóa vĩnh viễn cùng tin nhắn.', 'Xóa group', () => {
+  S.emit('group:admin_action', { admin: me, groupId: gid, action: 'delete' }, (r) => { if (r && r.success) CX.go('/wold.html'); else CX.toast('Không xóa được', { type: 'err' }); });
+}, true);
+</script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatX</title>
+<link rel="icon" href="/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,600;0,800;1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/common.css">
+<style>
+  .app{height:100vh;height:100dvh;padding:12px;display:flex;flex-direction:column;gap:12px}
+  .top{display:flex;gap:12px;align-items:center}
+  .logo{padding:8px 22px;font-size:1.9rem;font-weight:800;font-style:italic;white-space:nowrap}
+  .logo b{color:var(--a2)}
+  .search{flex:1;position:relative}
+  .search .input{height:48px;padding-left:44px}
+  .search .ic{position:absolute;left:14px;top:12px;font-size:1.1rem}
+  .results{position:absolute;top:54px;left:0;right:0;max-height:60vh;overflow:auto;padding:8px;z-index:40}
+  .res{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer}
+  .res:hover{background:var(--panel2)}.res .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .bellwrap{position:relative}
+  .bellwrap .badge{position:absolute;right:-5px;top:-6px}
+  .panel{position:absolute;right:0;top:48px;width:min(340px,92vw);max-height:70vh;overflow:auto;padding:8px;z-index:50}
+  .panel .res{cursor:default}
+  .menu a{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:10px;cursor:pointer;color:var(--text);text-decoration:none}
+  .menu a:hover{background:var(--panel2)}
+  .body{flex:1;display:flex;gap:12px;min-height:0}
+  .side{width:320px;flex:none;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+  .me{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;cursor:pointer;border:1px solid var(--a2);background:var(--panel2)}
+  .me:hover{box-shadow:0 0 14px var(--a2)}
+  .me .nm{flex:1;min-width:0}.me .nm b{display:block;overflow:hidden;text-overflow:ellipsis}
+  .navbtn{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:12px;cursor:pointer;font-weight:700;border:1.5px solid transparent;text-align:left;
+    background:linear-gradient(135deg,#3a1d8f,#5a22c8) padding-box,linear-gradient(90deg,var(--a2),#d27bff) border-box;width:100%}
+  .navbtn.alt{background:linear-gradient(#0a1a46,#0a1a46) padding-box,linear-gradient(90deg,var(--a1),#58d6ff) border-box}
+  .navbtn:hover{box-shadow:0 0 16px var(--a2)}.navbtn span.sp{flex:1}
+  .side h4{margin:6px 2px 0;color:var(--muted);font-size:.85rem}
+  .grp{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid rgba(143,61,255,.4);background:var(--panel2)}
+  .grp .n{flex:1;min-width:0;cursor:pointer}.grp .n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .center{flex:1;display:grid;place-items:center;text-align:center;padding:20px;min-width:0}
+  .center .big{font-size:5.5rem;filter:drop-shadow(0 0 20px var(--a2))}
+  .center h2{margin:8px 0 4px;font-size:2rem}
+  .center .cta{display:flex;gap:16px;justify-content:center;margin-top:24px;flex-wrap:wrap}
+  .center .cta .btn{height:56px;padding:0 28px;font-size:1.05rem}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs .btn.act{background:linear-gradient(135deg,#3a1d8f,#6a2bd9) padding-box,linear-gradient(90deg,var(--a2),#d27bff) border-box}
+  .themes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .themes .btn{height:54px}
+  .pick{max-height:190px;overflow:auto;padding:6px;border-radius:12px;background:rgba(0,0,0,.25)}
+  .pick label{display:flex;align-items:center;gap:10px;padding:5px;border-radius:8px;cursor:pointer}.pick label:hover{background:var(--panel2)}
+  @media(max-width:820px){.body{flex-direction:column;overflow:auto}.side{width:auto;overflow:visible}.center{padding:30px 10px}.logo{font-size:1.4rem;padding:6px 12px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="logo hud glow-title">Chat<b>X</b></div>
+    <div class="search"><span class="ic">🔍</span><input class="input" id="q" placeholder="Tìm kiếm người dùng, nhóm, hoặc thế giới..." autocomplete="off"><div class="results hud hidden" id="results"></div></div>
+    <div class="bellwrap"><button class="icon-btn" id="bell" title="Thông báo">🔔</button><span class="badge hidden" id="bellN">0</span><div class="panel hud hidden" id="bellPanel"></div></div>
+    <div class="bellwrap"><button class="icon-btn" id="gear" title="Menu">⚙️</button>
+      <div class="panel hud menu hidden" id="menu" style="width:210px">
+        <a data-t="settings">⚙️ Cài đặt</a><a data-t="account">👤 Tài khoản</a><a data-t="theme">🎨 Giao diện</a><a data-t="about">ℹ️ Giới thiệu</a><a id="logout">🚪 Đăng xuất</a>
+      </div></div>
+  </div>
+  <div class="body">
+    <aside class="side hud">
+      <div class="me" id="meCard"></div>
+      <button class="navbtn" id="mkGroup">👥 <span class="sp">Tạo Group</span> ›</button>
+      <button class="navbtn alt" id="goWorld">🌐 <span class="sp">Chat World</span> ›</button>
+      <h4>Group của bạn</h4>
+      <div id="groups" style="display:flex;flex-direction:column;gap:8px"></div>
+    </aside>
+    <main class="center hud">
+      <div>
+        <div class="big">💬</div>
+        <h2 class="glow-title">Chào mừng đến với Chat<span style="color:var(--a2)">X</span>!</h2>
+        <div class="muted" style="font-size:1.15rem">Chọn một mục bên trái để bắt đầu trò chuyện</div>
+        <div class="cta"><button class="btn" id="cta1">👥 Tạo Group</button><button class="btn primary" id="cta2">🌐 Chat World</button></div>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script src="/common.js"></script>
+<script>
+const CX = ChatX, S = CX.socket, esc = CX.esc, $ = (s) => document.querySelector(s);
+let data = { players: [], friends: [], requests: [], unread: [], groups: [] };
+let me = null;
+
+CX.start();
+CX.onLogin((u) => { me = u.username; drawMe(); refresh(); });
+
+function refresh() { S.emit('menu:get_data', (d) => { if (d) { data = d; drawGroups(); drawBell(); } }); }
+function drawMe() { $('#meCard').innerHTML = CX.avatar(CX.user.avatar, me) + '<div class="nm"><b>' + esc(me) + '</b><span class="muted" style="font-size:.85rem"><i class="dot on"></i>Online</span></div><span>›</span>'; }
+$('#meCard').onclick = () => openSettings('account');
+
+/* ---- danh sách group ---- */
+function myOwn() { return data.groups.find((g) => g.admin === me); }
+function drawGroups() {
+  const box = $('#groups');
+  if (!data.groups.length) { box.innerHTML = '<div class="muted" style="font-size:.9rem;padding:4px">Bạn chưa ở group nào.</div>'; return; }
+  box.innerHTML = data.groups.map((g) => '<div class="grp" data-id="' + esc(g.id) + '">' +
+    (g.avatar ? CX.avatar(g.avatar, g.name, 'sm') : '<span class="avatar sm">👥</span>') +
+    '<div class="n"><b>' + esc(g.name) + '</b><span class="muted" style="font-size:.78rem"><i class="dot on"></i>' + (g.onlineCount || 0) + '/' + g.members.length + ' online' + (g.admin === me ? ' · <span class="tag">admin</span>' : '') + '</span></div>' +
+    (g.admin === me ? '<button class="icon-btn adm" title="Quản trị" style="width:34px;height:34px">🛡️</button><button class="icon-btn del" title="Xóa group" style="width:34px;height:34px">🗑️</button>' : '') + '</div>').join('');
+  box.querySelectorAll('.grp').forEach((el) => {
+    const id = el.dataset.id;
+    el.querySelector('.n').onclick = () => CX.go('/chatall/groupchat.html?id=' + encodeURIComponent(id));
+    el.firstElementChild.onclick = el.querySelector('.n').onclick;
+    const a = el.querySelector('.adm'), d = el.querySelector('.del');
+    if (a) a.onclick = () => CX.go('/chatall/admin.html?id=' + encodeURIComponent(id));
+    if (d) d.onclick = () => CX.confirm('Xóa group?', 'Group và toàn bộ tin nhắn sẽ bị xóa vĩnh viễn. Thành viên sẽ bị đưa ra khỏi group.', 'Xóa group', () => {
+      S.emit('group:admin_action', { admin: me, groupId: id, action: 'delete' }, (r) => { CX.toast(r && r.success ? 'Đã xóa group' : ((r && r.msg) || 'Lỗi'), { type: r && r.success ? '' : 'err' }); refresh(); });
+    }, true);
+  });
+}
+S.on('group:updated', refresh);
+S.on('group:kicked', refresh);
+S.on('group:room_info', refresh);
+S.on('system:online_update', (d) => { const on = new Set(d.users || []); (data.players || []).forEach((p) => (p.online = on.has(p.username))); (data.groups || []).forEach((g) => (g.onlineCount = g.members.filter((m) => on.has(m)).length)); drawGroups(); });
+
+$('#goWorld').onclick = $('#cta2').onclick = () => CX.go('/chatall/woldchat.html');
+$('#mkGroup').onclick = $('#cta1').onclick = () => S.emit('menu:get_data', (d) => { if (d) { data = d; drawGroups(); } openCreate(); });
+
+/* ---- tạo group ---- */
+function openCreate() {
+  if (myOwn()) { CX.toast('Mỗi người chỉ tạo tối đa 1 group. Hãy xóa group cũ trước.', { type: 'err' }); return; }
+  let gAvatar = '';
+  const others = (data.players || []).filter((p) => p.username !== me);
+  const m = CX.modal({
+    title: 'Tạo group mới', width: 520,
+    html: '<div class="row"><div id="gPrev"><span class="avatar lg" style="font-size:2rem">👥</span></div><div><button class="btn sm" id="gUp">🖼️ Chọn hình nhóm</button><input type="file" id="gFile" accept="image/*" hidden></div></div>' +
+      '<div class="field"><label>Tên group</label><input class="input" id="gName" maxlength="40" placeholder="VD: Hội bạn thân"></div>' +
+      '<div class="field"><label>Mời người vào group (' + others.length + ' người)</label><input class="input" id="gSearch" placeholder="Tìm tên…" style="margin-bottom:8px"><div class="pick" id="gPick"></div></div>',
+    actions: [{ text: 'Hủy' }, { text: 'Tạo group', cls: 'primary', onClick: (api) => {
+      const name = api.el.querySelector('#gName').value.trim();
+      if (!name) { CX.toast('Hãy đặt tên cho group', { type: 'err' }); return false; }
+      const members = [...api.el.querySelectorAll('#gPick input:checked')].map((i) => i.value);
+      S.emit('group:create', { admin: me, name, avatar: gAvatar, members }, (r) => {
+        if (r && r.success) { CX.toast('Đã tạo group "' + name + '"'); refresh(); setTimeout(() => CX.go('/chatall/groupchat.html?id=' + encodeURIComponent(r.group.id)), 500); }
+        else CX.toast('Không tạo được group', { type: 'err' });
+      });
+    } }]
+  });
+  const el = m.el, checked = new Set();
+  const draw = () => {
+    const q = CX.norm(el.querySelector('#gSearch').value);
+    el.querySelector('#gPick').innerHTML = others.filter((p) => CX.norm(p.username).includes(q)).map((p) => '<label>' + '<input type="checkbox" value="' + esc(p.username) + '" ' + (checked.has(p.username) ? 'checked' : '') + '>' + CX.avatar(p.avatar, p.username, 'sm') + '<span style="flex:1">' + esc(p.username) + '</span><i class="dot ' + (p.online ? 'on' : '') + '"></i></label>').join('') || '<span class="muted">Không có ai</span>';
+    el.querySelectorAll('#gPick input').forEach((i) => (i.onchange = () => (i.checked ? checked.add(i.value) : checked.delete(i.value))));
+  };
+  draw(); el.querySelector('#gSearch').oninput = draw;
+  el.querySelector('#gUp').onclick = () => el.querySelector('#gFile').click();
+  el.querySelector('#gFile').onchange = async (e) => { if (e.target.files[0]) { gAvatar = await CX.fileToSquare(e.target.files[0], 160); el.querySelector('#gPrev').innerHTML = CX.avatar(gAvatar, 'G', 'lg'); } };
+}
+
+/* ---- tìm kiếm ---- */
+const q = $('#q'), rs = $('#results');
+q.oninput = () => {
+  const t = CX.norm(q.value.trim());
+  if (!t) { rs.classList.add('hidden'); return; }
+  let h = '';
+  if (CX.norm('chat world the gioi').includes(t)) h += '<div class="res" data-go="/chatall/woldchat.html"><span class="avatar sm">🌐</span><span class="n">Chat World</span><span class="tag">phòng chung</span></div>';
+  data.groups.filter((g) => CX.norm(g.name).includes(t)).forEach((g) => (h += '<div class="res" data-go="/chatall/groupchat.html?id=' + encodeURIComponent(g.id) + '"><span class="avatar sm">👥</span><span class="n">' + esc(g.name) + '</span><span class="tag">group</span></div>'));
+  data.players.filter((p) => p.username !== me && CX.norm(p.username).includes(t)).slice(0, 12).forEach((p) => {
+    const fr = data.friends.includes(p.username);
+    h += '<div class="res">' + CX.avatar(p.avatar, p.username, 'sm') + '<span class="n"><i class="dot ' + (p.online ? 'on' : '') + '"></i>' + esc(p.username) + '</span>' + (fr ? '<span class="tag">bạn bè</span>' : '<button class="btn sm" data-fr="' + esc(p.username) + '">Kết bạn</button>') + '</div>';
+  });
+  rs.innerHTML = h || '<div class="muted" style="padding:8px">Không tìm thấy kết quả.</div>';
+  rs.classList.remove('hidden');
+  rs.querySelectorAll('[data-go]').forEach((e) => (e.onclick = () => CX.go(e.dataset.go)));
+  rs.querySelectorAll('[data-fr]').forEach((b) => (b.onclick = () => { S.emit('friend:send_request', b.dataset.fr, (r) => { CX.toast(r && r.msg ? r.msg : 'Đã gửi lời mời kết bạn'); }); b.disabled = true; }));
+};
+document.addEventListener('mousedown', (e) => {
+  if (!e.target.closest('.search')) rs.classList.add('hidden');
+  if (!e.target.closest('#bellPanel') && e.target.id !== 'bell') $('#bellPanel').classList.add('hidden');
+  if (!e.target.closest('#menu') && e.target.id !== 'gear') $('#menu').classList.add('hidden');
+});
+
+/* ---- chuông thông báo ---- */
+function drawBell() {
+  const n = (data.unread || []).length + (data.requests || []).length;
+  $('#bellN').textContent = n > 99 ? '99+' : n; $('#bellN').classList.toggle('hidden', !n);
+  let h = '';
+  (data.requests || []).forEach((r) => (h += '<div class="res"><span class="avatar sm">🤝</span><span class="n"><b>' + esc(r) + '</b> muốn kết bạn</span><button class="btn sm primary" data-acc="' + esc(r) + '">Chấp nhận</button></div>'));
+  (data.unread || []).slice().reverse().forEach((u) => (h += '<div class="res" data-room="' + esc(u.roomId || '') + '" data-from="' + esc(u.from) + '" style="cursor:pointer">' + CX.avatar(u.avatar, u.from, 'sm') + '<span class="n"><b>' + esc(u.from) + '</b> <span class="muted">' + esc(u.time || '') + '</span><br><span style="font-size:.88rem">' + esc(u.text) + '</span></span></div>'));
+  if (!h) h = '<div class="muted" style="padding:10px">Chưa có thông báo mới.</div>'; else h += '<div style="padding:6px;text-align:right"><button class="btn sm" id="clrAll">Đánh dấu đã đọc</button></div>';
+  $('#bellPanel').innerHTML = h;
+  $('#bellPanel').querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => S.emit('friend:accept_request', b.dataset.acc, () => { CX.toast('Đã kết bạn với ' + b.dataset.acc); refresh(); })));
+  $('#bellPanel').querySelectorAll('[data-from]').forEach((e) => (e.onclick = () => { S.emit('notify:clear_unread', e.dataset.from); if (e.dataset.room) CX.go('/chatall/groupchat.html?id=' + encodeURIComponent(e.dataset.room)); }));
+  const c = $('#clrAll'); if (c) c.onclick = () => { S.emit('notify:clear_unread'); data.unread = []; drawBell(); };
+}
+$('#bell').onclick = () => $('#bellPanel').classList.toggle('hidden');
+S.on('notify:push_msg', () => setTimeout(refresh, 400));
+S.on('notify:bell', (d) => { CX.toast((d.from || 'Ai đó') + ' muốn kết bạn với bạn', { title: '🔔 Lời mời kết bạn' }); refresh(); });
+S.on('friend:accepted', (d) => { CX.toast(d.by + ' đã chấp nhận kết bạn'); refresh(); });
+
+/* ---- menu cài đặt ---- */
+$('#gear').onclick = () => $('#menu').classList.toggle('hidden');
+document.querySelectorAll('#menu [data-t]').forEach((a) => (a.onclick = () => { $('#menu').classList.add('hidden'); openSettings(a.dataset.t); }));
+$('#logout').onclick = () => CX.logout();
+
+function openSettings(tab) {
+  const m = CX.modal({ title: 'ChatX', html: '<div class="tabs">' + [['settings', '⚙️ Cài đặt'], ['account', '👤 Tài khoản'], ['theme', '🎨 Giao diện'], ['about', 'ℹ️ Giới thiệu']].map((t) => '<button class="btn sm" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div><div id="tabBody"></div>', width: 560 });
+  const body = m.el.querySelector('#tabBody');
+  const show = (t) => {
+    m.el.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('act', b.dataset.tab === t));
+    body.innerHTML = '';
+    ({ settings: tabSettings, account: tabAccount, theme: tabTheme, about: tabAbout })[t](body, m);
+  };
+  m.el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => show(b.dataset.tab)));
+  show(tab);
+}
+function tabSettings(body) {
+  const st = () => (CX.notifPermission() === 'unsupported' ? 'Trình duyệt không hỗ trợ thông báo.' : CX.notifPermission() === 'denied' ? 'Bạn đã chặn thông báo — hãy mở quyền trong cài đặt trình duyệt.' : CX.notifOn() ? '🔔 Đang BẬT — tin nhắn group sẽ báo ngay cả khi bạn đang ở tab/trang khác.' : '🔕 Đang TẮT');
+  body.innerHTML = '<div class="field"><label>Thông báo tin nhắn group</label><p id="nst" style="margin:0 0 10px">' + st() + '</p><button class="btn primary" id="nt">' + (CX.notifOn() ? 'Tắt thông báo' : 'Bật thông báo') + '</button></div><p class="muted" style="font-size:.85rem">Tin nhắn khi bạn offline sẽ được lưu và hiện ở chuông 🔔 khi bạn đăng nhập lại.</p>';
+  body.querySelector('#nt').onclick = async () => {
+    try { if (CX.notifOn()) CX.disableNotifications(); else await CX.enableNotifications(); } catch (e) { CX.toast(e.message, { type: 'err' }); }
+    body.querySelector('#nst').textContent = st(); body.querySelector('#nt').textContent = CX.notifOn() ? 'Tắt thông báo' : 'Bật thông báo';
+  };
+}
+function tabAccount(body, m) {
+  const pk = CX.avatarPicker(CX.user.avatar);
+  body.innerHTML = '<div id="pk"></div><div class="field"><label>Tên tài khoản</label><input class="input" id="nn" maxlength="24" value="' + esc(me) + '"></div><div class="field"><label>Mật khẩu mới (để trống nếu không đổi)</label><input class="input" id="np" type="password" autocomplete="new-password"></div><div class="actions"><button class="btn primary" id="save">💾 Lưu thay đổi</button></div>';
+  body.querySelector('#pk').appendChild(pk.el);
+  body.querySelector('#save').onclick = () => {
+    const newName = body.querySelector('#nn').value.trim(), newPass = body.querySelector('#np').value;
+    if (!newName) return CX.toast('Tên không được để trống', { type: 'err' });
+    S.emit('acc:update', { newName, newPass: newPass || undefined, newAvatar: pk.get() }, (r) => {
+      if (!r || !r.success) return CX.toast((r && r.msg) || 'Không lưu được', { type: 'err' });
+      CX.setSession(r.user.username, newPass || CX.session().password);
+      CX.user = r.user; me = r.user.username; drawMe(); refresh();
+      CX.toast('Đã cập nhật tài khoản'); m.close();
+    });
+  };
+}
+function tabTheme(body) {
+  const T = [['neon', '💠 Neon xanh-tím', '#18b4ff,#8f3dff'], ['fire', '🔥 Lửa', '#ff8a1f,#ff2d6f'], ['matrix', '🟢 Matrix', '#17e6a1,#2d7bff'], ['sakura', '🌸 Sakura', '#ff7ad9,#9d6bff']];
+  body.innerHTML = '<div class="themes">' + T.map((t) => '<button class="btn" data-th="' + t[0] + '" style="background:linear-gradient(#0b0b2a,#0b0b2a) padding-box,linear-gradient(90deg,' + t[2] + ') border-box">' + t[1] + (CX.theme() === t[0] ? ' ✓' : '') + '</button>').join('') + '</div>';
+  body.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => { CX.applyTheme(b.dataset.th); tabTheme(body); }));
+}
+function tabAbout(body) {
+  body.innerHTML = '<p><b class="glow-title">ChatX</b> — web chat thời gian thực: Chat World, Group riêng, chia sẻ camera / màn hình, gửi ảnh – video – âm thanh – file, bộ emoji &amp; kaomoji.</p><p class="muted">Group: tối đa 1 group do bạn tạo. Admin có thể mời, kick, tắt camera/mic thành viên và xóa tin nhắn.</p>';
+}
+</script>
+</body>
+</html>

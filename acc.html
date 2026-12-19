@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatX - Đăng nhập</title>
+<link rel="icon" href="/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,600;0,800;1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/common.css">
+<style>
+  .stage{min-height:100vh;display:grid;place-items:center;padding:30px 14px}
+  .card{width:min(640px,100%);padding:70px 34px 34px;position:relative;margin-top:40px}
+  .badge-av{position:absolute;left:50%;top:-44px;transform:translateX(-50%);cursor:pointer;border-radius:22px;padding:6px;
+    background:#0a0a30;border:2px solid var(--a2);box-shadow:0 0 22px var(--a2)}
+  .badge-av .avatar{width:76px;height:76px;border-radius:16px}
+  .badge-av small{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;color:var(--muted);font-size:.75rem}
+  h1{margin:0;text-align:center;font-size:2.6rem}
+  .hello{text-align:center;color:#a98bff;font-size:1.15rem;margin:4px 0 26px}
+  .f{position:relative;margin-bottom:16px}
+  .f .ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:1.15rem;opacity:.9}
+  .f .input{padding-left:46px;height:52px}
+  .f .eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;background:none;border:0;font-size:1.2rem}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+  .btns .btn{height:52px;font-size:1.05rem}
+  .msg{min-height:22px;text-align:center;margin:0 0 10px;color:#ff8aa0;font-size:.92rem}
+  .msg.ok{color:var(--ok)}
+  @media(max-width:480px){.btns{grid-template-columns:1fr}.card{padding:70px 18px 24px}h1{font-size:2rem}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="card hud">
+    <div class="badge-av" id="avBtn" title="Chọn logo/avatar"><span id="avView"></span><small>Chạm để chọn avatar</small></div>
+    <h1 class="glow-title">Đăng nhập</h1>
+    <div class="hello">Chào mừng bạn trở lại!</div>
+    <div class="msg" id="msg"></div>
+    <div class="f"><span class="ic">👤</span><input class="input" id="u" placeholder="Tên người dùng" autocomplete="username" maxlength="24"></div>
+    <div class="f"><span class="ic">🔒</span><input class="input" id="p" type="password" placeholder="Mật khẩu" autocomplete="current-password"><button class="eye" id="eye" type="button" title="Hiện/ẩn mật khẩu">🙈</button></div>
+    <div class="btns">
+      <button class="btn" id="reg">➕ Tạo tài khoản</button>
+      <button class="btn primary" id="login">➡️ Đăng nhập</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script src="/common.js"></script>
+<script>
+  const CX = ChatX, $ = (s) => document.querySelector(s);
+  const presets = CX.presetAvatars();
+  let avatar = presets[Math.floor(Math.random() * presets.length)];
+  const drawAv = () => ($('#avView').innerHTML = CX.avatar(avatar, '?'));
+  drawAv();
+
+  // Đã có phiên hợp lệ thì vào thẳng menu
+  const s = CX.session();
+  if (s && !location.search.includes('stay')) {
+    const t = () => CX.socket.emit('auth:login', { username: s.username, password: s.password }, (r) => { if (r && r.success) location.replace('/wold.html'); else CX.clearSession(); });
+    CX.socket.connected ? t() : CX.socket.once('connect', t);
+  }
+
+  $('#avBtn').onclick = () => {
+    const pk = CX.avatarPicker(avatar);
+    CX.modal({ title: 'Chọn logo / avatar', body: null, html: '<div id="pk"></div>', width: 520,
+      actions: [{ text: 'Xong', cls: 'primary', onClick: () => { avatar = pk.get() || avatar; drawAv(); } }] }).body.querySelector('#pk').appendChild(pk.el);
+  };
+  $('#eye').onclick = () => { const p = $('#p'); const h = p.type === 'password'; p.type = h ? 'text' : 'password'; $('#eye').textContent = h ? '👁️' : '🙈'; };
+
+  function say(t, ok) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (ok ? ' ok' : ''); }
+  function done(res, username, password) {
+    if (!res || !res.success) { say((res && res.msg) || 'Có lỗi xảy ra'); busy(false); return; }
+    CX.setSession(res.user.username, password);
+    say('Thành công! Đang vào ChatX…', true);
+    location.href = '/wold.html';
+  }
+  function busy(b) { $('#reg').disabled = $('#login').disabled = b; }
+  function creds() { return { username: $('#u').value.trim(), password: $('#p').value }; }
+  $('#login').onclick = () => {
+    const c = creds(); if (!c.username || !c.password) return say('Vui lòng nhập đủ tên và mật khẩu!');
+    busy(true); say('Đang đăng nhập…', true);
+    CX.socket.emit('auth:login', c, (r) => done(r, c.username, c.password));
+  };
+  $('#reg').onclick = () => {
+    const c = creds(); if (!c.username || !c.password) return say('Vui lòng nhập đủ tên và mật khẩu!');
+    if (c.password.length < 3) return say('Mật khẩu tối thiểu 3 ký tự');
+    busy(true); say('Đang tạo tài khoản…', true);
+    CX.socket.emit('auth:register', { ...c, avatar }, (r) => done(r, c.username, c.password));
+  };
+  ['#u', '#p'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#login').click(); }));
+</script>
+</body>
+</html>
