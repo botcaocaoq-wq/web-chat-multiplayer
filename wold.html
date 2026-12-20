@@ -26,23 +26,21 @@
   .body{flex:1;display:flex;gap:12px;min-height:0}
   .side{width:320px;flex:none;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:auto}
   .me{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;cursor:pointer;border:1px solid var(--a2);background:var(--panel2)}
-  .me:hover{box-shadow:0 0 14px var(--a2)}
+  .me:hover{box-shadow:0 0 calc(14px*var(--g)) var(--a2)}
   .me .nm{flex:1;min-width:0}.me .nm b{display:block;overflow:hidden;text-overflow:ellipsis}
-  .navbtn{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:12px;cursor:pointer;font-weight:700;border:1.5px solid transparent;text-align:left;
-    background:linear-gradient(135deg,#3a1d8f,#5a22c8) padding-box,linear-gradient(90deg,var(--a2),#d27bff) border-box;width:100%}
-  .navbtn.alt{background:linear-gradient(#0a1a46,#0a1a46) padding-box,linear-gradient(90deg,var(--a1),#58d6ff) border-box}
-  .navbtn:hover{box-shadow:0 0 16px var(--a2)}.navbtn span.sp{flex:1}
+  .navbtn{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:12px;cursor:pointer;font-weight:700;border:1.5px solid transparent;text-align:left;color:#fff;
+    background:linear-gradient(135deg,color-mix(in srgb,var(--a2) 45%,#05040c),color-mix(in srgb,var(--a2) 70%,#05040c)) padding-box,linear-gradient(90deg,var(--a2),color-mix(in srgb,var(--a2) 60%,#fff)) border-box;width:100%}
+  .navbtn.alt{background:linear-gradient(color-mix(in srgb,var(--a1) 20%,#04050c),color-mix(in srgb,var(--a1) 20%,#04050c)) padding-box,linear-gradient(90deg,var(--a1),color-mix(in srgb,var(--a1) 60%,#fff)) border-box}
+  .navbtn:hover{box-shadow:0 0 calc(16px*var(--g)) var(--a2)}.navbtn span.sp{flex:1}
   .side h4{margin:6px 2px 0;color:var(--muted);font-size:.85rem}
   .grp{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid rgba(143,61,255,.4);background:var(--panel2)}
   .grp .n{flex:1;min-width:0;cursor:pointer}.grp .n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .center{flex:1;display:grid;place-items:center;text-align:center;padding:20px;min-width:0}
-  .center .big{font-size:5.5rem;filter:drop-shadow(0 0 20px var(--a2))}
+  .center .big{font-size:5.5rem;filter:drop-shadow(0 0 calc(20px*var(--g)) var(--a2))}
   .center h2{margin:8px 0 4px;font-size:2rem}
   .center .cta{display:flex;gap:16px;justify-content:center;margin-top:24px;flex-wrap:wrap}
   .center .cta .btn{height:56px;padding:0 28px;font-size:1.05rem}
-  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs .btn.act{background:linear-gradient(135deg,#3a1d8f,#6a2bd9) padding-box,linear-gradient(90deg,var(--a2),#d27bff) border-box}
-  .themes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-  .themes .btn{height:54px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
   .pick{max-height:190px;overflow:auto;padding:6px;border-radius:12px;background:rgba(0,0,0,.25)}
   .pick label{display:flex;align-items:center;gap:10px;padding:5px;border-radius:8px;cursor:pointer}.pick label:hover{background:var(--panel2)}
   @media(max-width:820px){.body{flex-direction:column;overflow:auto}.side{width:auto;overflow:visible}.center{padding:30px 10px}.logo{font-size:1.4rem;padding:6px 12px}}
@@ -53,6 +51,7 @@
   <div class="top">
     <div class="logo hud glow-title">Chat<b>X</b></div>
     <div class="search"><span class="ic">🔍</span><input class="input" id="q" placeholder="Tìm kiếm người dùng, nhóm, hoặc thế giới..." autocomplete="off"><div class="results hud hidden" id="results"></div></div>
+    <button class="icon-btn" id="glowBtn" title="Độ sáng neon: bấm để đổi (tắt / nhẹ / mạnh)">💡</button>
     <div class="bellwrap"><button class="icon-btn" id="bell" title="Thông báo">🔔</button><span class="badge hidden" id="bellN">0</span><div class="panel hud hidden" id="bellPanel"></div></div>
     <div class="bellwrap"><button class="icon-btn" id="gear" title="Menu">⚙️</button>
       <div class="panel hud menu hidden" id="menu" style="width:210px">
@@ -80,6 +79,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
 <script src="/common.js"></script>
 <script>
+if (ChatX.mobileRedirect()) throw new Error('redirect');
 const CX = ChatX, S = CX.socket, esc = CX.esc, $ = (s) => document.querySelector(s);
 let data = { players: [], friends: [], requests: [], unread: [], groups: [] };
 let me = null;
@@ -128,11 +128,11 @@ function openCreate() {
     title: 'Tạo group mới', width: 520,
     html: '<div class="row"><div id="gPrev"><span class="avatar lg" style="font-size:2rem">👥</span></div><div><button class="btn sm" id="gUp">🖼️ Chọn hình nhóm</button><input type="file" id="gFile" accept="image/*" hidden></div></div>' +
       '<div class="field"><label>Tên group</label><input class="input" id="gName" maxlength="40" placeholder="VD: Hội bạn thân"></div>' +
-      '<div class="field"><label>Mời người vào group (' + others.length + ' người)</label><input class="input" id="gSearch" placeholder="Tìm tên…" style="margin-bottom:8px"><div class="pick" id="gPick"></div></div>',
+      '<div class="field"><label>Mời người vào group (tối đa 29 người, đã chọn <b id="gCnt">0</b>)</label><input class="input" id="gSearch" placeholder="Tìm tên…" style="margin-bottom:8px"><div class="pick" id="gPick"></div></div>',
     actions: [{ text: 'Hủy' }, { text: 'Tạo group', cls: 'primary', onClick: (api) => {
       const name = api.el.querySelector('#gName').value.trim();
       if (!name) { CX.toast('Hãy đặt tên cho group', { type: 'err' }); return false; }
-      const members = [...api.el.querySelectorAll('#gPick input:checked')].map((i) => i.value);
+      const members = [...checked];
       S.emit('group:create', { admin: me, name, avatar: gAvatar, members }, (r) => {
         if (r && r.success) { CX.toast('Đã tạo group "' + name + '"'); refresh(); setTimeout(() => CX.go('/chatall/groupchat.html?id=' + encodeURIComponent(r.group.id)), 500); }
         else CX.toast('Không tạo được group', { type: 'err' });
@@ -143,7 +143,7 @@ function openCreate() {
   const draw = () => {
     const q = CX.norm(el.querySelector('#gSearch').value);
     el.querySelector('#gPick').innerHTML = others.filter((p) => CX.norm(p.username).includes(q)).map((p) => '<label>' + '<input type="checkbox" value="' + esc(p.username) + '" ' + (checked.has(p.username) ? 'checked' : '') + '>' + CX.avatar(p.avatar, p.username, 'sm') + '<span style="flex:1">' + esc(p.username) + '</span><i class="dot ' + (p.online ? 'on' : '') + '"></i></label>').join('') || '<span class="muted">Không có ai</span>';
-    el.querySelectorAll('#gPick input').forEach((i) => (i.onchange = () => (i.checked ? checked.add(i.value) : checked.delete(i.value))));
+    el.querySelectorAll('#gPick input').forEach((i) => (i.onchange = () => { if (i.checked && checked.size >= 29) { i.checked = false; CX.toast('Group tối đa 30 người', { type: 'err' }); return; } i.checked ? checked.add(i.value) : checked.delete(i.value); el.querySelector('#gCnt').textContent = checked.size; }));
   };
   draw(); el.querySelector('#gSearch').oninput = draw;
   el.querySelector('#gUp').onclick = () => el.querySelector('#gFile').click();
@@ -195,6 +195,8 @@ S.on('friend:accepted', (d) => { CX.toast(d.by + ' đã chấp nhận kết bạ
 $('#gear').onclick = () => $('#menu').classList.toggle('hidden');
 document.querySelectorAll('#menu [data-t]').forEach((a) => (a.onclick = () => { $('#menu').classList.add('hidden'); openSettings(a.dataset.t); }));
 $('#logout').onclick = () => CX.logout();
+const GL = ['off', 'low', 'high'], GN = { off: 'Neon: tắt', low: 'Neon: nhẹ', high: 'Neon: mạnh' };
+$('#glowBtn').onclick = () => { const n = GL[(GL.indexOf(CX.glow()) + 1) % 3]; CX.setGlow(n); CX.toast(GN[n]); };
 
 function openSettings(tab) {
   const m = CX.modal({ title: 'ChatX', html: '<div class="tabs">' + [['settings', '⚙️ Cài đặt'], ['account', '👤 Tài khoản'], ['theme', '🎨 Giao diện'], ['about', 'ℹ️ Giới thiệu']].map((t) => '<button class="btn sm" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div><div id="tabBody"></div>', width: 560 });
@@ -231,12 +233,17 @@ function tabAccount(body, m) {
   };
 }
 function tabTheme(body) {
-  const T = [['neon', '💠 Neon xanh-tím', '#18b4ff,#8f3dff'], ['fire', '🔥 Lửa', '#ff8a1f,#ff2d6f'], ['matrix', '🟢 Matrix', '#17e6a1,#2d7bff'], ['sakura', '🌸 Sakura', '#ff7ad9,#9d6bff']];
-  body.innerHTML = '<div class="themes">' + T.map((t) => '<button class="btn" data-th="' + t[0] + '" style="background:linear-gradient(#0b0b2a,#0b0b2a) padding-box,linear-gradient(90deg,' + t[2] + ') border-box">' + t[1] + (CX.theme() === t[0] ? ' ✓' : '') + '</button>').join('') + '</div>';
+  body.innerHTML = '<div class="field"><label>Giao diện nền động</label><div class="swatch-grid">' + CX.themes.map((t) => '<div class="swatch ' + (CX.theme() === t.id ? 'on' : '') + '" data-th="' + t.id + '" style="background:' + t.bg + '">' + t.name + '</div>').join('') + '</div></div>' +
+    '<div class="field"><label>Độ sáng neon (viền & chữ phát sáng)</label><div class="seg" id="glowSeg">' + [['off', 'Tắt'], ['low', 'Nhẹ'], ['high', 'Mạnh']].map((g) => '<button data-g="' + g[0] + '" class="' + (CX.glow() === g[0] ? 'on' : '') + '">' + g[1] + '</button>').join('') + '</div></div>' +
+    '<div class="field"><label>Hiệu ứng nền chuyển động</label><div class="seg" id="fxSeg"><button data-f="1" class="' + (CX.fxOn() ? 'on' : '') + '">Bật</button><button data-f="0" class="' + (!CX.fxOn() ? 'on' : '') + '">Tắt (máy yếu)</button></div></div>' +
+    '<div class="field"><label>Key Klipy để tìm GIF theo mọi từ khóa (miễn phí, đăng ký tại klipy.com/developers)</label><input class="input" id="kk" placeholder="Dán API key Klipy…" value="' + esc(CX.klipyKey()) + '"></div>';
   body.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => { CX.applyTheme(b.dataset.th); tabTheme(body); }));
+  body.querySelectorAll('#glowSeg [data-g]').forEach((b) => (b.onclick = () => { CX.setGlow(b.dataset.g); tabTheme(body); }));
+  body.querySelectorAll('#fxSeg [data-f]').forEach((b) => (b.onclick = () => { CX.setFx(b.dataset.f === '1'); tabTheme(body); }));
+  body.querySelector('#kk').onchange = (e) => { try { localStorage.setItem('chatx_klipy', e.target.value.trim()); CX.toast('Đã lưu key GIF'); } catch (x) {} };
 }
 function tabAbout(body) {
-  body.innerHTML = '<p><b class="glow-title">ChatX</b> — web chat thời gian thực: Chat World, Group riêng, chia sẻ camera / màn hình, gửi ảnh – video – âm thanh – file, bộ emoji &amp; kaomoji.</p><p class="muted">Group: tối đa 1 group do bạn tạo. Admin có thể mời, kick, tắt camera/mic thành viên và xóa tin nhắn.</p>';
+  body.innerHTML = '<p><b class="glow-title">ChatX</b> — web chat thời gian thực: Chat World, Group riêng, chia sẻ camera / màn hình, gửi ảnh – video – âm thanh – file, bộ emoji &amp; kaomoji.</p>';
 }
 </script>
 </body>

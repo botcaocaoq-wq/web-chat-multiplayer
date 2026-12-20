@@ -10,18 +10,62 @@
   const socket = (CX.socket = useLocal ? io() : io(SERVER_URL, { transports: ['websocket', 'polling'] }));
   CX.serverUrl = useLocal ? location.origin : SERVER_URL;
 
-  /* ---- giao diện ---- */
-  CX.applyTheme = (t) => {
-    document.documentElement.dataset.theme = t || 'neon';
-    try { localStorage.setItem(TKEY, t || 'neon'); } catch (e) {}
+  /* ---- cấu hình ---- */
+  // Kho GIF miễn phí: đăng ký key tại https://klipy.com/developers rồi dán vào đây (hoặc nhập trong Cài đặt > Giao diện).
+  CX.config = { klipyKey: '' };
+  CX.klipyKey = () => { try { return localStorage.getItem('chatx_klipy') || CX.config.klipyKey || ''; } catch (e) { return CX.config.klipyKey || ''; } };
+
+  /* ---- giao diện (theme) + độ sáng neon + hiệu ứng nền ---- */
+  CX.themes = [
+    { id: 'aurora', name: '🌌 Aurora / Galaxy', bg: 'linear-gradient(135deg,#0b0c33,#5a2bd9 60%,#12d6c4)' },
+    { id: 'electric', name: '⚡ Điện (xanh dương)', bg: 'linear-gradient(135deg,#02040c,#1a6bff 70%,#8fd0ff)' },
+    { id: 'volt', name: '⚡ Điện (xanh lá)', bg: 'linear-gradient(135deg,#010502,#17c37d 70%,#c4ff7a)' },
+    { id: 'sakura', name: '🌸 Hoa đào', bg: 'linear-gradient(135deg,#2b1020,#e86bd0 70%,#ffc2d6)' },
+    { id: 'snow', name: '❄️ Bông tuyết', bg: 'linear-gradient(135deg,#20232a,#6f86b8 70%,#e8f4ff)' },
+    { id: 'circuit', name: '🔌 Mạch trắng', bg: 'linear-gradient(135deg,#07080c,#4a4f62 70%,#e6e9f0)' },
+    { id: 'leaves', name: '🍁 Lá phong', bg: 'linear-gradient(135deg,#120804,#d9531e 70%,#f0a53a)' }
+  ];
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let themeId = lsGet('chatx_theme2', 'aurora');
+  if (!CX.themes.some((t) => t.id === themeId)) themeId = 'aurora';
+  const html = document.documentElement;
+  html.dataset.theme = themeId;
+  html.dataset.glow = lsGet('chatx_glow', 'low');
+  CX.theme = () => html.dataset.theme;
+  CX.glow = () => html.dataset.glow;
+  CX.setGlow = (g) => { html.dataset.glow = g; lsSet('chatx_glow', g); };
+  CX.fxOn = () => lsGet('chatx_fx', (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? '0' : '1') === '1';
+  CX.setFx = (on) => { lsSet('chatx_fx', on ? '1' : '0'); if (window.FX) FX.setEnabled(on); };
+  CX.applyTheme = (t) => { html.dataset.theme = t; lsSet('chatx_theme2', t); if (window.FX) FX.set(t); };
+  (function loadFx() {
+    const go = () => { const sc = document.createElement('script'); sc.src = '/effects.js'; sc.onload = () => { FX.setEnabled(CX.fxOn()); FX.set(CX.theme()); }; document.head.appendChild(sc); };
+    if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+  })();
+
+  /* ---- thiết bị ---- */
+  const ua = navigator.userAgent || '';
+  const isIpadOS = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  CX.device = {
+    phone: /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua),
+    tablet: /iPad|Android(?!.*Mobile)|Tablet/i.test(ua) || isIpadOS,
+    touch: navigator.maxTouchPoints > 0 && /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || isIpadOS
   };
-  try { document.documentElement.dataset.theme = localStorage.getItem(TKEY) || 'neon'; } catch (e) {}
-  CX.theme = () => document.documentElement.dataset.theme || 'neon';
+  if (CX.device.touch) html.classList.add('touch');
+  CX.canShareScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  // Điện thoại/iPad -> trang riêng. TV và máy tính dùng giao diện PC. Thêm ?pc để ép dùng giao diện máy tính.
+  CX.mobileRedirect = () => {
+    if (/[?&]pc\b/.test(location.search)) lsSet('chatx_pc', '1');
+    if (/[?&]mobile\b/.test(location.search)) lsSet('chatx_pc', '0');
+    if ((CX.device.phone || CX.device.tablet) && lsGet('chatx_pc', '0') !== '1') { location.replace('/iphone,ipad.html'); return true; }
+    return false;
+  };
 
   /* ---- tiện ích ---- */
   CX.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   CX.norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
   CX.go = (u) => { location.href = u; };
+  CX.fmtTime = (ts, fb) => { if (!ts) return fb || ''; try { return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return fb || ''; } };
 
   /* ---- phiên đăng nhập ---- */
   CX.session = () => { try { return JSON.parse(localStorage.getItem(SKEY)); } catch (e) { return null; } };
