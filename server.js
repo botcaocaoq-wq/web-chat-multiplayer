@@ -21,6 +21,8 @@ const LIMITS = {
     ROOM_KEEP: 150,                // số tin lưu tối đa / group
     UNSAVED_TTL: 10 * 3600 * 1000, // tin chưa "Lưu" tự xóa sau 10 giờ
     WORLD_CLEAR: 5 * 60 * 1000,    // phòng World dọn mỗi 5 phút
+    USER_MAX: +process.env.USER_MAX || 100,                                  // tối đa 100 tài khoản
+    INACTIVE_TTL: +process.env.INACTIVE_MS || 10 * 24 * 3600 * 1000,         // 10 ngày không dùng -> tự xóa tài khoản
     MEET_MAX: 5,                   // phòng họp tối đa 5 người (chỉ group)
     DISK_MEDIA_MAX: 60000          // media nặng hơn mức này không ghi xuống DB
 };
@@ -30,6 +32,12 @@ const PUBLIC_DIR = possibleDirs.find(d => fs.existsSync(path.join(d, 'wold.html'
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'database.json');
 const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URL || '';
 const MONGO_DB = process.env.MONGODB_DB || 'chatx';
+// Kho dữ liệu từ xa (miễn phí, chạy 24/7): bất kỳ địa chỉ nào hỗ trợ GET + PUT JSON, ví dụ Firebase Realtime Database
+// STORE_URL  = https://TEN-DU-AN-default-rtdb.firebaseio.com/chatx.json
+// STORE_AUTH = (không bắt buộc) database secret / token, sẽ gắn thêm ?auth=...
+const STORE_URL = (process.env.STORE_URL || '').trim();
+const STORE_AUTH = (process.env.STORE_AUTH || '').trim();
+const storeUrl = () => STORE_URL + (STORE_AUTH ? (STORE_URL.includes('?') ? '&' : '?') + 'auth=' + encodeURIComponent(STORE_AUTH) : '');
 
 app.use(express.json({ limit: '15mb' }));
 app.get('/health', (req, res) => res.json({ ok: true, storage: store.kind, uptime: Math.round(process.uptime()) }));
@@ -67,6 +75,25 @@ async function initStorage() {
             store.kind = 'file'; store.col = null;
         }
     }
+    if (store.kind === 'file' && STORE_URL && typeof fetch === 'function') {
+        for (let i = 1; i <= 4 && store.kind === 'file'; i++) {
+            try {
+                const r = await fetch(storeUrl(), { signal: AbortSignal.timeout(15000) });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const j = await r.json();
+                if (j && typeof j.data === 'string') {
+                    const p = JSON.parse(j.data);
+                    db.users = p.users || {}; db.groups = p.groups || {}; db.roomHistory = p.roomHistory || {};
+                } else if (j) throw new Error('dữ liệu trên kho không đúng định dạng ChatX, từ chối ghi đè');
+                store.kind = 'remote'; // chỉ bật ghi khi ĐỌC thành công để không bao giờ ghi đè dữ liệu cũ bằng dữ liệu rỗng
+                console.log('[storage] KHO TỪ XA OK - users:', Object.keys(db.users).length, 'groups:', Object.keys(db.groups).length);
+            } catch (e) {
+                console.error('[storage] lần ' + i + ': không đọc được STORE_URL:', e.message);
+                if (/từ chối ghi đè/.test(e.message)) break;
+                if (i < 4) await new Promise(r => setTimeout(r, 5000));
+            }
+        }
+    }
     if (store.kind === 'file') {
         try {
             if (fs.existsSync(DB_FILE)) {
@@ -74,7 +101,7 @@ async function initStorage() {
                 db.users = p.users || {}; db.groups = p.groups || {}; db.roomHistory = p.roomHistory || {};
             }
         } catch (e) { console.error('[storage] đọc file lỗi', e.message); }
-        console.log('[storage] FILE ' + DB_FILE + (MONGO_URI ? '' : ' (chưa đặt MONGODB_URI: dữ liệu sẽ mất khi Render khởi động lại)'));
+        console.log('[storage] FILE ' + DB_FILE + (MONGO_URI || STORE_URL ? ' (KHÔNG kết nối được kho lưu trữ, dữ liệu sẽ mất khi khởi động lại)' : ' (chưa đặt MONGODB_URI hoặc STORE_URL: dữ liệu sẽ mất khi Render khởi động lại)'));
     }
     const now = Date.now();
     Object.values(db.roomHistory).forEach(list => (list || []).forEach(m => { if (!m.ts) m.ts = now; }));
@@ -92,7 +119,7 @@ function snapshot() {
 let saveTimer = null, saving = false, pending = false;
 function saveDB() {
     if (saveTimer) return;
-    saveTimer = setTimeout(() => { saveTimer = null; persist(); }, 1500);
+    saveTimer = setTimeout(() => { saveTimer = null; persist(); }, (store.kind === 'remote' ? 6000 : 1500));
 }
 async function persist() {
     if (saving) { pending = true; return; }
@@ -109,6 +136,10 @@ async function persist() {
                     ...dels.map(k => ({ deleteOne: { filter: { _id: k } } }))
                 ];
                 for (let i = 0; i < ops.length; i += 500) await store.col.bulkWrite(ops.slice(i, i + 500), { ordered: false });
+            } else if (store.kind === 'remote') {
+                const body = JSON.stringify({ t: Date.now(), data: JSON.stringify({ users: db.users, groups: db.groups, roomHistory: db.roomHistory }) });
+                const r = await fetch(storeUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(20000) });
+                if (!r.ok) throw new Error('PUT HTTP ' + r.status);
             } else {
                 const tmp = DB_FILE + '.tmp';
                 await fs.promises.writeFile(tmp, JSON.stringify(db), 'utf8');
@@ -148,6 +179,54 @@ const clean = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').trim().s
 const okAvatar = (a) => (typeof a === 'string' && (a === '' || (a.startsWith('data:image/') && a.length < 400000))) ? a : null;
 const timeNow = () => new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 
+/* ---- tài khoản: ghi nhận lần hoạt động cuối + tự xóa tài khoản bỏ không dùng ---- */
+function touch(username, force) {
+    const u = db.users[username]; if (!u) return;
+    const n = Date.now();
+    if (force || !u.lastSeen || n - u.lastSeen > 3600 * 1000) { u.lastSeen = n; saveDB(); }
+}
+function removeUser(name) {
+    const u = db.users[name]; if (!u) return;
+    Object.values(db.groups).slice().forEach(g => {
+        if (g.admin === name) {
+            const old = [...g.members];
+            delete db.groups[g.id]; delete db.roomHistory[g.id]; delete ramMediaHistory[g.id];
+            old.forEach(x => io.to('user_' + x).emit('group:kicked', { groupId: g.id, groupName: g.name }));
+        } else {
+            g.members = g.members.filter(x => x !== name);
+            if (g.pending) g.pending = g.pending.filter(x => x !== name);
+            g.members.forEach(x => io.to('user_' + x).emit('group:updated'));
+        }
+    });
+    Object.values(db.users).forEach(o => {
+        o.friends = (o.friends || []).filter(x => x !== name);
+        o.requests = (o.requests || []).filter(r => (r && typeof r === 'object' ? r.from || r.username : r) !== name);
+    });
+    delete db.users[name];
+}
+function sweepInactive() {
+    const now = Date.now(); let n = 0;
+    Object.keys(db.users).forEach(name => {
+        const u = db.users[name];
+        if (isOnline(name)) { touch(name, true); return; }
+        if (!u.lastSeen) { u.lastSeen = now; return; }
+        if (now - u.lastSeen > LIMITS.INACTIVE_TTL) { removeUser(name); n++; console.log('[dọn dẹp] đã xóa tài khoản không hoạt động:', name); }
+    });
+    if (n) broadcastOnlineList();
+    saveDB();
+}
+
+// người vừa được khôi phục tài khoản -> tự vào lại các group đang chờ họ (group do admin khôi phục từ máy admin)
+function claimPending(username) {
+    Object.values(db.groups).forEach(g => {
+        if (!g.pending || !g.pending.includes(username)) return;
+        g.pending = g.pending.filter(x => x !== username);
+        if (!g.pending.length) delete g.pending;
+        if (!g.members.includes(username) && g.members.length < LIMITS.GROUP_MAX) g.members.push(username);
+        g.members.forEach(u => io.to('user_' + u).emit('group:updated'));
+    });
+}
+
 let worldMessages = [];
 let ramMediaHistory = {};
 let onlineUsers = {}; // socket.id -> username
@@ -156,7 +235,7 @@ function broadcastOnlineList() {
     const list = onlineList();
     io.emit('system:online_update', { count: list.length, users: list });
 }
-function groupView(g) { return { ...g, onlineCount: g.members.filter(isOnline).length }; }
+function groupView(g) { const { pending, ...rest } = g; return { ...rest, onlineCount: g.members.filter(isOnline).length }; }
 function trimRoom(list) {
     while (list.length > LIMITS.ROOM_KEEP) {
         const i = list.findIndex(m => !m.saved);
@@ -205,7 +284,7 @@ setInterval(sweepExpired, 10 * 60 * 1000);
 
 /* ===================== SOCKET ===================== */
 io.on('connection', (socket) => {
-    socket.emit('server:info', { storage: store.kind, persistent: store.kind === 'mongodb' });
+    socket.emit('server:info', { storage: store.kind, persistent: store.kind !== 'file' });
     const me = () => onlineUsers[socket.id];
 
     function loginOk(username, cb) {
@@ -214,6 +293,7 @@ io.on('connection', (socket) => {
         onlineUsers[socket.id] = username;
         socket.join('user_' + username);
         const u = db.users[username];
+        touch(username, true);
         cb({ success: true, user: { username, avatar: u.avatar, friends: u.friends, requests: u.requests, unread: u.unread || [] } });
         broadcastOnlineList();
     }
@@ -227,9 +307,12 @@ io.on('connection', (socket) => {
         if (username.length < 2) return cb({ success: false, msg: 'Tên tối thiểu 2 ký tự!' });
         if (password.length < 3) return cb({ success: false, msg: 'Mật khẩu tối thiểu 3 ký tự!' });
         if (db.users[username]) return cb({ success: false, msg: 'Tên tài khoản này đã tồn tại!' });
-        const u = { avatar: okAvatar(data.avatar) || '', friends: [], requests: [], unread: [] };
+        sweepInactive();
+        if (Object.keys(db.users).length >= LIMITS.USER_MAX) return cb({ success: false, code: 'full', msg: 'Máy chủ đã đủ ' + LIMITS.USER_MAX + ' tài khoản. Hãy thử lại sau khi có tài khoản bị xóa vì 10 ngày không hoạt động.' });
+        const u = { avatar: okAvatar(data.avatar) || '', friends: [], requests: [], unread: [], lastSeen: Date.now() };
         setPw(u, password);
         db.users[username] = u;
+        claimPending(username);
         saveDB();
         loginOk(username, cb);
     });
@@ -239,7 +322,7 @@ io.on('connection', (socket) => {
         data = data || {};
         const username = clean(data.username, 24).toLowerCase();
         const u = db.users[username];
-        if (!u) return cb({ success: false, msg: 'Tài khoản không tồn tại!' });
+        if (!u) return cb({ success: false, code: 'no_user', msg: 'Tài khoản không tồn tại!' });
         if (!checkPw(u, String(data.password || ''))) return cb({ success: false, msg: 'Sai mật khẩu!' });
         if (!u.unread) u.unread = [];
         loginOk(username, cb);
@@ -402,6 +485,7 @@ io.on('connection', (socket) => {
     socket.on('room:leave', (roomId) => { socket.to(roomId).emit('room:user_left', { socketId: socket.id, username: me() }); socket.leave(roomId); });
 
     socket.on('chat:send_message', (data) => {
+        if (me()) touch(me());
         const m = me();
         data = data || {};
         const roomId = String(data.roomId || '');
@@ -505,6 +589,35 @@ io.on('connection', (socket) => {
     });
 
 
+    /* ---- khôi phục từ bản sao lưu nằm trên máy người chơi (khi server vừa khởi động lại và mất dữ liệu) ---- */
+    socket.on('friends:restore', (list, cb) => {
+        const m = me(); cb = typeof cb === 'function' ? cb : () => {};
+        if (!m || !db.users[m] || !Array.isArray(list)) return cb({ success: false });
+        let n = 0;
+        list.slice(0, 300).forEach(f => {
+            f = clean(f, 24).toLowerCase();
+            if (!f || f === m || !db.users[f]) return;
+            const a = db.users[m], b = db.users[f];
+            if (!a.friends.includes(f)) { a.friends.push(f); n++; }
+            if (!b.friends.includes(m)) b.friends.push(m);
+        });
+        if (n) saveDB();
+        cb({ success: true, n });
+    });
+    socket.on('group:restore', (g, cb) => {
+        const m = me(); cb = typeof cb === 'function' ? cb : () => {};
+        if (!m || !g || typeof g !== 'object' || !/^grp_\d{10,16}_[0-9a-f]{4}$/.test(String(g.id))) return cb({ success: false });
+        if (db.groups[g.id] || Object.values(db.groups).some(x => x.admin === m)) return cb({ success: false, msg: 'Group đã tồn tại' });
+        const names = Array.from(new Set((Array.isArray(g.members) ? g.members : []).map(x => clean(x, 24).toLowerCase()).filter(Boolean)));
+        const members = Array.from(new Set([m, ...names.filter(x => db.users[x])])).slice(0, LIMITS.GROUP_MAX);
+        const pending = names.filter(x => !db.users[x]).slice(0, 60);
+        const grp = { id: g.id, name: clean(g.name, 40) || ('Nhóm của ' + m), admin: m, members, avatar: okAvatar(g.avatar) || '' };
+        if (pending.length) grp.pending = pending;
+        db.groups[g.id] = grp; saveDB();
+        members.forEach(u => io.to('user_' + u).emit('group:updated'));
+        cb({ success: true });
+    });
+
     /* ---- phòng họp kiểu Zoom (chỉ group, tối đa 5 người) ---- */
     const meetList = (roomId) => (meetings[roomId] || []).map(p => ({ sid: p.sid, user: p.user }));
     const meetBroadcast = (roomId) => io.to(roomId).emit('meet:update', { roomId, list: meetList(roomId) });
@@ -542,6 +655,7 @@ io.on('connection', (socket) => {
     });
     socket.on('disconnect', () => {
         meetRemove(socket.id);
+        if (onlineUsers[socket.id]) touch(onlineUsers[socket.id], true);
         if (onlineUsers[socket.id]) { delete onlineUsers[socket.id]; broadcastOnlineList(); }
     });
 });
@@ -550,6 +664,9 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 3000;
 initStorage().then(() => {
     setInterval(sweepExpired, 60 * 1000).unref();
+    sweepInactive();
+    setInterval(sweepInactive, Math.min(3600 * 1000, Math.max(1000, LIMITS.INACTIVE_TTL / 4))).unref();
+    if (store.kind === 'remote') setInterval(saveDB, 30 * 1000).unref(); // tự thử lại nếu lần ghi trước lỗi mạng
     sweepExpired();
     // giữ cho Render miễn phí không "ngủ" sau 15 phút không có người truy cập
     const SELF = process.env.RENDER_EXTERNAL_URL || process.env.KEEPALIVE_URL;
