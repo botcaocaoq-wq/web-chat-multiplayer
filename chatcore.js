@@ -1,12 +1,12 @@
 /* ChatX - lõi khung chat dùng chung cho woldchat.html và groupchat.html
- * Bố cục: chat nằm bên TRÁI, khung camera / màn hình / web đang chia sẻ nằm bên PHẢI.
+ * Bố cục: chat nằm bên TRÁI, khung camera / màn hình đang chia sẻ (hoặc phòng họp kiểu Zoom của group) nằm bên PHẢI.
  * World: tối đa 4 luồng. Group: tối đa 30 luồng (cuộn xuống xem thêm).
  */
 (function () {
   const CX = window.ChatX, socket = CX.socket, esc = CX.esc;
   const MAX = 10 * 1024 * 1024;
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
-  const KIND_LABEL = { camera: '📷 Camera', screen: '🖥️ Màn hình', web: '🌐 Web' };
+  const KIND_LABEL = { camera: '📷 Camera', screen: '🖥️ Màn hình' };
   const PTR_COLORS = ['#ffd60a', '#30d158', '#64d2ff', '#ff6b9d', '#bf5af2', '#ff9f0a'];
   const colorOf = (name) => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PTR_COLORS[h % PTR_COLORS.length]; };
 
@@ -74,8 +74,7 @@
     const known = {};    // "sid:kind" -> {sid,user,kind}  (mọi luồng đang có trong phòng)
     const offers = {};   // "sid:kind" -> banner el
     const msgInfo = {};  // id -> sender
-    const ctl = {};      // ownerSid|'me' -> Set(users được điều khiển con trỏ)
-    const tiles = {};    // key -> {key, el, kind, label, mine, minimized, sid, user}
+        const tiles = {};    // key -> {key, el, kind, label, mine, minimized, sid, user}
     let focusKey = null, stageHidden = false;
 
     /* ---------- khởi động / đăng nhập lại ---------- */
@@ -97,7 +96,7 @@
           if (!group || !group.members.includes(me)) { CX.toast('Bạn không thuộc group này', { type: 'err' }); setTimeout(() => CX.go('/wold.html'), 1200); return; }
         }
         renderHeader(); renderMembers();
-        if (join) { socket.emit('room:join', roomId); if (!isWorld) socket.emit('notify:clear_unread', roomId); }
+        if (join) { socket.emit('room:join', roomId); if (!isWorld) socket.emit('notify:clear_unread', roomId); if (meet) meet.refresh(); }
       });
     }
     const avatarOf = (name, fallback) => fallback || (playerMap[name] && playerMap[name].avatar) || '';
@@ -257,16 +256,27 @@
     dropEl.addEventListener('drop', (e) => [...(e.dataTransfer.files || [])].forEach((f) => sendFile(f)));
 
     /* ---------- thanh công cụ ---------- */
-    const tools = [['camera', '📷 Camera'], ['screen', '🖥️ Màn hình'], ['web', '🌐 Chia sẻ web'], ['image', '🖼️ Ảnh'], ['video', '🎞️ Video'], ['audio', '🎵 Âm thanh'], ['file', '📎 File'], ['emoji', '😊 Emoji/GIF']]
-      .filter(([a]) => (a !== 'web' || !isWorld) && ((a !== 'screen' && a !== 'web') || CX.canShareScreen));
+    const tools = [['camera', '📷 Camera'], ['screen', '🖥️ Màn hình'], ['meet', '🎥 Họp'], ['image', '🖼️ Ảnh'], ['video', '🎞️ Video'], ['audio', '🎵 Âm thanh'], ['file', '📎 File'], ['emoji', '😊 Emoji/GIF']]
+      .filter(([a]) => (a !== 'meet' || (!isWorld && !!window.ChatMeet)) && (a !== 'screen' || CX.canShareScreen));
     $('#tools').innerHTML = tools.map(([a, l]) => '<button class="btn" data-act="' + a + '">' + l + '</button>').join('');
     document.querySelectorAll('.tools [data-act]').forEach((b) => (b.onclick = () => {
       const a = b.dataset.act;
       if (a === 'camera' || a === 'screen') askShare(a);
-      else if (a === 'web') startWebFlow();
+      else if (a === 'meet') { if (meet) meet.open(); }
       else if (a === 'emoji') toggleEmoji();
       else $(pickers[a]).click();
     }));
+
+    /* ---------- phòng họp kiểu Zoom (chỉ group) ---------- */
+    let meet = null;
+    if (!isWorld && window.ChatMeet) {
+      meet = ChatMeet.init({
+        CX, socket, roomId, host: chatMain,
+        getMe: () => me, getGroup: () => group, avatarOf: (n) => avatarOf(n),
+        onCount: (n, mx) => { const b = document.querySelector('[data-act=meet]'); if (b) { b.textContent = '🎥 Họp' + (n ? ' (' + n + '/' + mx + ')' : ''); b.classList.toggle('live', n > 0); } },
+        onOpen: (on) => chatMain.classList.toggle('has-meet', on)
+      });
+    }
 
     /* ---------- emoji / kaomoji / GIF ---------- */
     const pop = $('#emojiPop');
@@ -358,7 +368,7 @@
     function makeTile(key, kind, label, mine, user) {
       const el = document.createElement('div');
       el.className = 'tile thumb'; el.dataset.k = key;
-      el.innerHTML = '<video autoplay playsinline></video><div class="ptr-layer"></div><div class="cap"><span></span><button class="ctlb hidden" title="Xin quyền điều khiển con trỏ">🖱</button><button class="mn" title="Thu nhỏ">➖</button><button class="fs" title="Phóng to">⤢</button><button class="x" title="' + (mine ? 'Dừng chia sẻ' : 'Đóng') + '">' + (mine ? '⏹' : '✕') + '</button></div>';
+      el.innerHTML = '<video autoplay playsinline></video><div class="ptr-layer"></div><div class="cap"><span></span><button class="mn" title="Thu nhỏ">➖</button><button class="fs" title="Phóng to">⤢</button><button class="x" title="' + (mine ? 'Dừng chia sẻ' : 'Đóng') + '">' + (mine ? '⏹' : '✕') + '</button></div>';
       const t = { key, el, kind, label, mine, user, minimized: false, sid: key.split(':')[0] };
       tiles[key] = t;
       el.querySelector('.cap span').textContent = label;
@@ -380,7 +390,7 @@
       if (!keys.length) { stMain.innerHTML = ''; stThumbs.innerHTML = ''; return; }
       if (!tiles[focusKey] || tiles[focusKey].minimized) {
         const cand = keys.map((k) => tiles[k]).filter((t) => !t.minimized);
-        const pick = cand.find((t) => t.kind === 'web') || cand.find((t) => t.kind === 'screen') || cand[0];
+        const pick = cand.find((t) => t.kind === 'screen') || cand[0];
         focusKey = pick ? pick.key : null;
       }
       keys.forEach((k) => {
@@ -391,8 +401,6 @@
         t.el.querySelector('.fs').title = isMain ? 'Toàn màn hình' : 'Phóng to (làm khung chính)';
         const target = isMain ? stMain : stThumbs;
         if (t.el.parentNode !== target) { target.appendChild(t.el); const v = t.el.querySelector('video'); if (v) v.play && v.play().catch(() => {}); }
-        const cb = t.el.querySelector('.ctlb'); cb.classList.toggle('hidden', !(t.kind === 'web' && !t.mine && !isWorld));
-        t.el.classList.toggle('ctl', !!(t.kind === 'web' && ctl[t.sid] && ctl[t.sid].has(me)));
       });
       stThumbs.style.display = stThumbs.children.length ? '' : 'none';
     }
@@ -401,7 +409,6 @@
       if (!t) {
         t = makeTile(key, kind, label, mine, user);
         t.el.querySelector('.x').onclick = onClose;
-        if (t.kind === 'web') wirePointer(t);
         stageHidden = false;
       }
       t.label = label; t.el.querySelector('.cap span').textContent = label;
@@ -449,18 +456,18 @@
       if (sh.src && sh.src !== sh.stream) sh.src.getTracks().forEach((t) => t.stop());
       if (sh.stream._cleanup) sh.stream._cleanup();
       Object.values(sh.peers).forEach((pc) => { try { pc.close(); } catch (e) {} });
-      delete shares[kind]; delete ctl['me'];
+      delete shares[kind];
       removeTile('self:' + kind);
       if (!silent) signal({ roomId }, 'stop', { kind });
     }
-    socket.on('room:user_joined', () => { Object.keys(shares).forEach(announce); if (shares.web) signal({ roomId }, 'web_ctl_list', { list: [...(ctl['me'] || [])] }); });
+    socket.on('room:user_joined', () => { Object.keys(shares).forEach(announce) });
     socket.on('room:user_left', (d) => {
       Object.keys(known).filter((k) => k.startsWith(d.socketId + ':')).forEach((k) => dropRemote(k));
     });
     window.addEventListener('beforeunload', () => Object.keys(shares).forEach((k) => signal({ roomId }, 'stop', { kind: k })));
     function dropRemote(key) {
       if (offers[key]) { offers[key].remove(); delete offers[key]; }
-      delete known[key]; removeViewer(key); delete ctl[key.split(':')[0]];
+      delete known[key]; removeViewer(key);
     }
 
     /* ---------- người xem ---------- */
@@ -498,119 +505,8 @@
       pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState) && sh.peers[sid] === pc) delete sh.peers[sid]; };
       const off = await pc.createOffer(); await pc.setLocalDescription(off);
       signal({ toSocketId: sid }, 'offer', { kind, sdp: pc.localDescription });
-      if (kind === 'web') signal({ toSocketId: sid }, 'web_ctl_list', { list: [...(ctl['me'] || [])] });
     }
     const flushQ = async (pc) => { while (pc._q.length) { try { await pc.addIceCandidate(pc._q.shift()); } catch (e) {} } };
-
-    /* ---------- chia sẻ WEB (chỉ group): vùng / toàn bộ + quyền ---------- */
-    const webOwners = () => Object.values(known).filter((k) => k.kind === 'web');
-    function startWebFlow() {
-      if (shares.web) { CX.toast('Bạn đang chia sẻ web rồi', { type: 'err' }); return; }
-      const others = webOwners();
-      if (others.length) {
-        // đã có người chia sẻ trước -> phải được họ đồng ý mới chia sẻ chung
-        const o = others[0];
-        CX.toast('Đã gửi yêu cầu chia sẻ chung tới ' + o.user + ', chờ họ đồng ý…');
-        pendingCo = o.sid;
-        signal({ toSocketId: o.sid }, 'web_req', { mode: 'coshare' });
-        return;
-      }
-      openWebDialog();
-    }
-    let pendingCo = null;
-    function openWebDialog() {
-      if (!capOk()) return;
-      CX.modal({
-        title: 'Chia sẻ web', width: 460,
-        html: '<p class="muted" style="margin-top:0">Chọn tab/cửa sổ trình duyệt bạn muốn chia sẻ (YouTube, game, Discord web, Zalo web, Facebook…). Người bạn cho phép sẽ có <b>con trỏ chỉ trỏ</b> hiển thị trên màn hình của bạn. Chỉ bạn mới dừng được luồng này.</p><label class="row" style="cursor:pointer"><input type="checkbox" id="wAudio" checked> <span>🔊 Kèm âm thanh của tab</span></label>',
-        actions: [
-          { text: 'Hủy' },
-          { text: '▭ Chia sẻ vùng (chọn khung)', onClick: (api) => { startWeb('region', api.el.querySelector('#wAudio').checked); } },
-          { text: '🖥 Chia sẻ toàn bộ', cls: 'primary', onClick: (api) => { startWeb('full', api.el.querySelector('#wAudio').checked); } }
-        ]
-      });
-    }
-    async function startWeb(mode, audio) {
-      let src;
-      try { src = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio }); }
-      catch (e) { CX.toast('Không thể chia sẻ: ' + (e.message || e.name), { type: 'err' }); return; }
-      if (mode === 'full') { registerShare('web', src, src); return; }
-      pickRegion(src);
-    }
-    function pickRegion(src) {
-      const vid = document.createElement('video'); vid.srcObject = src; vid.muted = true; vid.autoplay = true; vid.playsInline = true;
-      let sel = null;
-      const m = CX.modal({
-        title: 'Kéo chuột để chọn vùng cần chia sẻ', width: 760,
-        html: '<div class="region-wrap" id="rw"><div class="region-box hidden" id="rb"></div></div><p class="muted" style="font-size:.85rem">Kéo một khung (có thể vuông hoặc chữ nhật). Vùng này cũng nhận con trỏ từ người được cho phép.</p>',
-        actions: [
-          { text: 'Hủy', onClick: () => { src.getTracks().forEach((t) => t.stop()); } },
-          { text: 'Chia sẻ vùng đã chọn', cls: 'primary', onClick: () => {
-            if (!sel || sel.w < 20 || sel.h < 20) { CX.toast('Hãy kéo chọn một vùng trước', { type: 'err' }); return false; }
-            registerShare('web', cropStream(src, sel), src);
-          } }
-        ]
-      });
-      const rw = m.el.querySelector('#rw'), rb = m.el.querySelector('#rb');
-      rw.insertBefore(vid, rb);
-      let st = null;
-      const pos = (e) => { const r = vid.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return [Math.max(0, Math.min(r.width, t.clientX - r.left)), Math.max(0, Math.min(r.height, t.clientY - r.top)), r]; };
-      const down = (e) => { e.preventDefault(); const [x, y] = pos(e); st = [x, y]; rb.classList.remove('hidden'); };
-      const move = (e) => {
-        if (!st) return; const [x, y, r] = pos(e);
-        const l = Math.min(st[0], x), t = Math.min(st[1], y), w = Math.abs(x - st[0]), h = Math.abs(y - st[1]);
-        rb.style.cssText = 'left:' + l + 'px;top:' + t + 'px;width:' + w + 'px;height:' + h + 'px';
-        const k = vid.videoWidth / r.width; sel = { x: Math.round(l * k), y: Math.round(t * k), w: Math.round(w * k), h: Math.round(h * k) };
-      };
-      const up = () => { st = null; };
-      rw.addEventListener('mousedown', down); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
-      rw.addEventListener('touchstart', down, { passive: false }); rw.addEventListener('touchmove', move, { passive: false }); rw.addEventListener('touchend', up);
-      const obs = new MutationObserver(() => { if (!document.body.contains(m.el)) { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); obs.disconnect(); } });
-      obs.observe(document.body, { childList: true });
-    }
-    function cropStream(src, r) {
-      const v = document.createElement('video'); v.srcObject = src; v.muted = true; v.playsInline = true; v.style.cssText = 'position:fixed;left:-9999px;width:2px;height:2px;opacity:0'; document.body.appendChild(v); v.play().catch(() => {});
-      const c = document.createElement('canvas'); c.width = r.w; c.height = r.h; const g = c.getContext('2d');
-      // dùng Worker làm nhịp vẽ để không bị trình duyệt làm chậm khi tab chat nằm nền
-      const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},33)'], { type: 'text/javascript' })));
-      wk.onmessage = () => { try { g.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h); } catch (e) {} };
-      const out = c.captureStream(30);
-      src.getAudioTracks().forEach((t) => out.addTrack(t));
-      out._cleanup = () => { wk.terminate(); v.remove(); };
-      return out;
-    }
-
-    /* ---- con trỏ từ xa + xin quyền ---- */
-    function ctlSet(owner) { return (ctl[owner] = ctl[owner] || new Set()); }
-    function drawPointer(tile, user, x, y, click) {
-      const layer = tile.el.querySelector('.ptr-layer'); if (!layer) return;
-      let p = layer.querySelector('[data-u="' + CSS.escape(user) + '"]');
-      if (!p) { p = document.createElement('div'); p.className = 'ptr'; p.dataset.u = user; p.style.setProperty('--c', colorOf(user)); p.innerHTML = '<i></i><b></b>'; p.querySelector('b').textContent = user; layer.appendChild(p); }
-      p.style.left = x * 100 + '%'; p.style.top = y * 100 + '%'; clearTimeout(p._t); p._t = setTimeout(() => p.remove(), 4000);
-      if (click) { const r = document.createElement('div'); r.className = 'ripple'; r.style.cssText = 'left:' + x * 100 + '%;top:' + y * 100 + '%;--c:' + colorOf(user); layer.appendChild(r); setTimeout(() => r.remove(), 650); }
-    }
-    function wirePointer(t) {
-      const el = t.el; let lastT = 0;
-      const send_ = (e, click) => {
-        const owner = t.mine ? 'me' : t.sid;
-        if (!(ctl[owner] && ctl[owner].has(me))) return;
-        const v = el.querySelector('video'), r = v.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        if (x < 0 || y < 0 || x > 1 || y > 1) return;
-        const now = Date.now(); if (!click && now - lastT < 40) return; lastT = now;
-        drawPointer(t, me, x, y, click);
-        signal({ roomId }, 'ptr', { owner: t.mine ? socket.id : t.sid, x, y, click: !!click });
-      };
-      el.addEventListener('mousemove', (e) => send_(e, false));
-      el.addEventListener('mousedown', (e) => { if (!e.target.closest('button')) send_(e, true); });
-      el.querySelector('.ctlb').onclick = () => { signal({ toSocketId: t.sid }, 'web_req', { mode: 'control' }); CX.toast('Đã xin quyền điều khiển con trỏ từ ' + t.user + '…'); };
-    }
-    function manageCtl() {
-      const set = ctlSet('me');
-      CX.modal({ title: 'Người đang có quyền con trỏ', width: 380, html: set.size ? [...set].map((u) => '<div class="row"><b style="flex:1">' + esc(u) + '</b><button class="btn sm danger" data-u="' + esc(u) + '">Thu hồi</button></div>').join('') : '<p class="muted">Chưa cấp cho ai.</p>', actions: [{ text: 'Đóng' }] })
-        .el.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { set.delete(b.dataset.u); broadcastCtl(); b.closest('.row').remove(); }));
-    }
-    function broadcastCtl() { signal({ roomId }, 'web_ctl_list', { list: [...ctlSet('me')], owner: socket.id }); stageRender(); }
 
     /* ---------- nhận tín hiệu ---------- */
     socket.on('webrtc:signal', async (d) => {
@@ -648,40 +544,9 @@
             CX.toast('Admin đã tắt ' + (s.what === 'cam' ? 'camera' : s.what === 'mic' ? 'mic' : 'camera và mic') + ' của bạn', { type: 'err' });
             break;
           }
-          /* ---- quyền chia sẻ web ---- */
-          case 'web_req': { // có người xin: chia sẻ chung ('coshare') hoặc điều khiển con trỏ ('control')
-            if (!shares.web) return;
-            const ctlMode = s.mode === 'control';
-            CX.modal({
-              title: ctlMode ? '🖱 Xin quyền điều khiển' : '🤝 Xin chia sẻ chung', width: 440,
-              html: '<p><b>' + esc(d.fromUser) + '</b> ' + (ctlMode ? 'muốn dùng con trỏ trên màn hình web bạn đang chia sẻ.' : 'muốn chia sẻ web của họ để hai người cùng thao tác.') + '</p><p class="muted" style="font-size:.85rem">' + (ctlMode ? 'Họ chỉ trỏ/bấm trên khung hình của bạn (hiện cho mọi người). Trình duyệt không cho phép điều khiển chuột/bàn phím thật của máy bạn.' : 'Bạn vẫn là chủ luồng web đầu tiên.') + '</p>',
-              actions: [{ text: 'Từ chối', onClick: () => signal({ toSocketId: sid }, 'web_res', { ok: false, mode: s.mode }) }, { text: 'Đồng ý', cls: 'primary', onClick: () => { if (ctlMode) { ctlSet('me').add(d.fromUser); broadcastCtl(); } signal({ toSocketId: sid }, 'web_res', { ok: true, mode: s.mode }); } }]
-            });
-            break;
-          }
-          case 'web_res': {
-            if (s.mode === 'control') { CX.toast(s.ok ? d.fromUser + ' đã cho phép bạn dùng con trỏ' : d.fromUser + ' từ chối', { type: s.ok ? '' : 'err' }); break; }
-            if (pendingCo === sid) { pendingCo = null; if (s.ok) { CX.toast(d.fromUser + ' đã đồng ý chia sẻ chung'); openWebDialog(); } else CX.toast(d.fromUser + ' không đồng ý chia sẻ chung', { type: 'err' }); }
-            break;
-          }
-          case 'web_ctl_list': { // chủ luồng thông báo danh sách người có quyền con trỏ
-            const owner = sid; const set = ctlSet(owner); set.clear(); (s.list || []).forEach((u) => set.add(u));
-            if (viewers[owner + ':web']) stageRender();
-            break;
-          }
-          case 'ptr': {
-            const ownerSid = s.owner; const isMine = ownerSid === socket.id;
-            const set = isMine ? ctlSet('me') : ctlSet(ownerSid);
-            if (!set.has(d.fromUser)) return;
-            const t = tiles[isMine ? 'self:web' : ownerSid + ':web'];
-            if (t && !t.minimized) drawPointer(t, d.fromUser, s.x, s.y, s.click);
-            break;
-          }
         }
       } catch (e) { console.warn('signal', d.type, e); }
     });
-    // chủ luồng web: bấm vào nhãn để quản lý quyền
-    stage.addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (t && t.dataset.k === 'self:web' && e.target.closest('.cap span')) manageCtl(); });
   }
 
   window.ChatCore = { init };

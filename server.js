@@ -21,6 +21,7 @@ const LIMITS = {
     ROOM_KEEP: 150,                // số tin lưu tối đa / group
     UNSAVED_TTL: 10 * 3600 * 1000, // tin chưa "Lưu" tự xóa sau 10 giờ
     WORLD_CLEAR: 5 * 60 * 1000,    // phòng World dọn mỗi 5 phút
+    MEET_MAX: 5,                   // phòng họp tối đa 5 người (chỉ group)
     DISK_MEDIA_MAX: 60000          // media nặng hơn mức này không ghi xuống DB
 };
 
@@ -179,6 +180,7 @@ function pushUnread(user, item) {
     if (u.unread.length > 20) u.unread.shift();
 }
 
+const meetings = {}; // roomId -> [{sid,user}]
 setInterval(() => { worldMessages = []; io.to('room_world').emit('world:clear'); }, LIMITS.WORLD_CLEAR);
 
 /* tin chưa "Lưu" quá 10 giờ -> xóa */
@@ -203,6 +205,7 @@ setInterval(sweepExpired, 10 * 60 * 1000);
 
 /* ===================== SOCKET ===================== */
 io.on('connection', (socket) => {
+    socket.emit('server:info', { storage: store.kind, persistent: store.kind === 'mongodb' });
     const me = () => onlineUsers[socket.id];
 
     function loginOk(username, cb) {
@@ -501,7 +504,36 @@ io.on('connection', (socket) => {
         else if (data.roomId && canAccessRoom(m, data.roomId)) socket.to(data.roomId).emit('webrtc:signal', msg);
     });
 
+
+    /* ---- phòng họp kiểu Zoom (chỉ group, tối đa 5 người) ---- */
+    const meetList = (roomId) => (meetings[roomId] || []).map(p => ({ sid: p.sid, user: p.user }));
+    const meetBroadcast = (roomId) => io.to(roomId).emit('meet:update', { roomId, list: meetList(roomId) });
+    function meetRemove(sid) {
+        for (const roomId of Object.keys(meetings)) {
+            const before = meetings[roomId].length;
+            meetings[roomId] = meetings[roomId].filter(p => p.sid !== sid);
+            if (!meetings[roomId].length) delete meetings[roomId];
+            if ((meetings[roomId] || []).length !== before) meetBroadcast(roomId);
+        }
+    }
+    socket.on('meet:info', (roomId, cb) => { if (typeof cb === 'function') cb({ list: meetList(roomId), max: LIMITS.MEET_MAX }); });
+    socket.on('meet:join', (roomId, cb) => {
+        const m = me(); cb = typeof cb === 'function' ? cb : () => {};
+        if (!m || typeof roomId !== 'string' || roomId === 'room_world' || !canAccessRoom(m, roomId)) return cb({ ok: false, msg: 'Chỉ họp được trong group của bạn' });
+        const cur = meetings[roomId] = meetings[roomId] || [];
+        if (!cur.some(p => p.sid === socket.id)) {
+            if (cur.length >= LIMITS.MEET_MAX) return cb({ ok: false, msg: 'Phòng họp đã đủ ' + LIMITS.MEET_MAX + ' người' });
+            cur.push({ sid: socket.id, user: m });
+        }
+        socket.join(roomId);
+        const others = cur.filter(p => p.sid !== socket.id).map(p => ({ sid: p.sid, user: p.user }));
+        cb({ ok: true, others, max: LIMITS.MEET_MAX });
+        meetBroadcast(roomId);
+    });
+    socket.on('meet:leave', () => meetRemove(socket.id));
+
     socket.on('auth:logout', () => {
+        meetRemove(socket.id);
         const m = me();
         if (m) { socket.leave('user_' + m); delete onlineUsers[socket.id]; broadcastOnlineList(); }
     });
@@ -509,6 +541,7 @@ io.on('connection', (socket) => {
         for (const r of socket.rooms) if (r === 'room_world' || r.startsWith('grp_')) socket.to(r).emit('room:user_left', { socketId: socket.id, username: me() });
     });
     socket.on('disconnect', () => {
+        meetRemove(socket.id);
         if (onlineUsers[socket.id]) { delete onlineUsers[socket.id]; broadcastOnlineList(); }
     });
 });
@@ -518,5 +551,8 @@ const PORT = process.env.PORT || 3000;
 initStorage().then(() => {
     setInterval(sweepExpired, 60 * 1000).unref();
     sweepExpired();
+    // giữ cho Render miễn phí không "ngủ" sau 15 phút không có người truy cập
+    const SELF = process.env.RENDER_EXTERNAL_URL || process.env.KEEPALIVE_URL;
+    if (SELF && typeof fetch === 'function') setInterval(() => { fetch(SELF.replace(/\/$/, '') + '/health').catch(() => {}); }, 4 * 60 * 1000).unref();
     http.listen(PORT, () => console.log('ChatX server running on port ' + PORT + ' | lưu trữ: ' + store.kind));
 });

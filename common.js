@@ -9,6 +9,10 @@
   let useLocal = false; try { useLocal = localStorage.getItem('chatx_local') === '1'; } catch (e) {}
   const socket = (CX.socket = useLocal ? io() : io(SERVER_URL, { transports: ['websocket', 'polling'] }));
   CX.serverUrl = useLocal ? location.origin : SERVER_URL;
+  // cảnh báo nếu máy chủ Render chưa gắn cơ sở dữ liệu (tài khoản sẽ mất khi khởi động lại)
+  socket.on('server:info', (i) => {
+    if (i && !i.persistent && /onrender\.com/.test(CX.serverUrl) && !window.__warnedDb) { window.__warnedDb = 1; setTimeout(() => CX.toast('⚠️ Máy chủ CHƯA gắn MongoDB: tài khoản và group sẽ mất khi Render khởi động lại. Xem hướng dẫn gắn MONGODB_URI.', { type: 'err', ms: 15000 }), 1500); }
+  });
 
   /* ---- cấu hình ---- */
   // Kho GIF miễn phí: đăng ký key tại https://klipy.com/developers rồi dán vào đây (hoặc nhập trong Cài đặt > Giao diện).

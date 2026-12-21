@@ -1,5 +1,5 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChatX - Group</title><link rel="icon" href="/icon.png"><link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,600;0,800;1,800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/common.css"></head><body><div id="app"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script><script src="/common.js"></script><script src="/emoji-data.js"></script><script src="/chatcore.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script><script src="/common.js"></script><script src="/emoji-data.js"></script><script src="/meeting.js"></script><script src="/chatcore.js"></script>
 <script>
   const id = new URLSearchParams(location.search).get('id');
   if (!id) location.replace('/wold.html'); else ChatCore.init({ mode: 'group', groupId: id });
