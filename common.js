@@ -9,11 +9,6 @@
   let useLocal = false; try { useLocal = localStorage.getItem('chatx_local') === '1'; } catch (e) {}
   const socket = (CX.socket = useLocal ? io() : io(SERVER_URL, { transports: ['websocket', 'polling'] }));
   CX.serverUrl = useLocal ? location.origin : SERVER_URL;
-  // cảnh báo nếu máy chủ Render chưa gắn cơ sở dữ liệu (tài khoản sẽ mất khi khởi động lại)
-  socket.on('server:info', (i) => {
-    if (i && !i.persistent && /onrender\.com/.test(CX.serverUrl) && !window.__warnedDb) { window.__warnedDb = 1; setTimeout(() => CX.toast('⚠️ Máy chủ CHƯA gắn MongoDB: tài khoản và group sẽ mất khi Render khởi động lại. Xem hướng dẫn gắn MONGODB_URI.', { type: 'err', ms: 15000 }), 1500); }
-  });
-
   /* ---- cấu hình ---- */
   // Kho GIF miễn phí: đăng ký key tại https://klipy.com/developers rồi dán vào đây (hoặc nhập trong Cài đặt > Giao diện).
   CX.config = { klipyKey: '' };
@@ -71,9 +66,96 @@
   CX.go = (u) => { location.href = u; };
   CX.fmtTime = (ts, fb) => { if (!ts) return fb || ''; try { return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return fb || ''; } };
 
+  /* ---- bản sao lưu tài khoản nằm ngay trên máy người chơi ----
+     Khi server khởi động lại và mất dữ liệu, trình duyệt tự gửi lại để khôi phục (tên, mật khẩu, avatar, bạn bè, group của bạn). */
+  const BKEY = 'chatx_backup';
+  CX.backup = () => { try { return JSON.parse(localStorage.getItem(BKEY)) || null; } catch (e) { return null; } };
+  CX.saveBackup = (patch) => {
+    try {
+      let b = CX.backup() || {};
+      if (patch.username && b.username && b.username !== patch.username) b = {};
+      localStorage.setItem(BKEY, JSON.stringify(Object.assign(b, patch, { seen: Date.now() })));
+    } catch (e) {}
+  };
+  {
+    const rawEmit = socket.emit.bind(socket);
+    socket.emit = function (ev, ...a) {
+      const cb = a[a.length - 1];
+      if (typeof cb === 'function' && (ev === 'menu:get_data' || ev === 'acc:update')) {
+        a[a.length - 1] = (d) => {
+          try {
+            if (ev === 'menu:get_data' && d && d.groups) {
+              const me = (CX.user && CX.user.username) || (CX.session() || {}).username;
+              const g = d.groups.find((x) => x.admin === me);
+              CX.saveBackup({ friends: d.friends || [], group: g ? { id: g.id, name: g.name, avatar: g.avatar || '', members: g.members } : null });
+            }
+            if (ev === 'acc:update' && d && d.success && d.user) CX.saveBackup({ username: d.user.username, avatar: d.user.avatar });
+          } catch (e) {}
+          cb(d);
+        };
+      }
+      return rawEmit(ev, ...a);
+    };
+  }
+  // đăng nhập; nếu server đã mất tài khoản này mà máy còn bản sao lưu khớp mật khẩu -> tự tạo lại rồi khôi phục bạn bè/group
+  CX.loginOrRestore = (username, password, cb) => {
+    socket.emit('auth:login', { username, password }, (res) => {
+      if (res && res.success) { CX.saveBackup({ username: res.user.username, password, avatar: res.user.avatar }); return cb(res); }
+      const b = CX.backup();
+      // tài khoản quá 10 ngày không dùng đã bị xóa đúng quy định -> không khôi phục lại
+      if (b && Date.now() - (b.seen || 0) > 10 * 24 * 3600 * 1000) { try { localStorage.removeItem(BKEY); } catch (e) {} return cb(res); }
+      if (!(res && res.code === 'no_user' && b && b.username && b.username === String(username).trim().toLowerCase() && b.password === password)) return cb(res);
+      socket.emit('auth:register', { username: b.username, password: b.password, avatar: b.avatar || '' }, (r) => {
+        if (!r || !r.success) return cb(res);
+        socket.emit('friends:restore', b.friends || [], () => {
+          const done = () => cb(Object.assign({}, r, { restored: true }));
+          if (b.group) socket.emit('group:restore', b.group, done); else done();
+        });
+      });
+    });
+  };
+
+  /* ---- xuất / nhập file dữ liệu người chơi ---- */
+  CX.exportData = () => {
+    let done = false;
+    const go = () => {
+      if (done) return; done = true;
+      const b = CX.backup();
+      if (!b || !b.username) { CX.toast('Chưa có dữ liệu để xuất, hãy đăng nhập trước', { type: 'err' }); return; }
+      const blob = new Blob([JSON.stringify({ app: 'chatx', v: 1, exportedAt: Date.now(), data: b }, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'chatx-' + b.username + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      CX.toast('Đã xuất file dữ liệu. Hãy giữ file này cẩn thận (có chứa mật khẩu).');
+    };
+    socket.emit('menu:get_data', go); // làm mới bạn bè/group trước khi xuất
+    setTimeout(go, 1500);
+  };
+  CX.importData = (file, cb) => {
+    if (!file || file.size > 3 * 1024 * 1024) return cb({ success: false, msg: 'File không hợp lệ hoặc quá lớn' });
+    const fr = new FileReader();
+    fr.onerror = () => cb({ success: false, msg: 'Không đọc được file' });
+    fr.onload = () => {
+      let d = null;
+      try { const p = JSON.parse(fr.result); d = p && p.app === 'chatx' ? p.data : null; } catch (e) {}
+      if (!d || typeof d.username !== 'string' || typeof d.password !== 'string') return cb({ success: false, msg: 'File không đúng định dạng ChatX' });
+      const name = d.username.trim().toLowerCase();
+      try {
+        localStorage.setItem(BKEY, JSON.stringify({
+          username: name, password: d.password, avatar: typeof d.avatar === 'string' ? d.avatar : '',
+          friends: Array.isArray(d.friends) ? d.friends.filter((x) => typeof x === 'string') : [],
+          group: d.group && typeof d.group === 'object' ? d.group : null, seen: Date.now()
+        }));
+      } catch (e) {}
+      CX.loginOrRestore(name, d.password, (res) => { if (res && res.success) CX.setSession(res.user.username, d.password); cb(res); });
+    };
+    fr.readAsText(file);
+  };
+
   /* ---- phiên đăng nhập ---- */
   CX.session = () => { try { return JSON.parse(localStorage.getItem(SKEY)); } catch (e) { return null; } };
-  CX.setSession = (username, password) => { try { localStorage.setItem(SKEY, JSON.stringify({ username, password })); } catch (e) {} };
+  CX.setSession = (username, password) => { try { localStorage.setItem(SKEY, JSON.stringify({ username, password })); } catch (e) {} CX.saveBackup({ username: String(username).toLowerCase(), password }); };
   CX.clearSession = () => { try { localStorage.removeItem(SKEY); } catch (e) {} };
 
   const loginCbs = [];
@@ -83,8 +165,9 @@
     const login = () => {
       const s = CX.session();
       if (!s) return;
-      socket.emit('auth:login', { username: s.username, password: s.password }, (res) => {
+      CX.loginOrRestore(s.username, s.password, (res) => {
         if (!res || !res.success) { CX.clearSession(); location.replace('/acc.html'); return; }
+        if (res.restored) setTimeout(() => CX.toast('Đã khôi phục tài khoản từ máy của bạn sau khi máy chủ khởi động lại', { ms: 6000 }), 800);
         CX.user = res.user;
         loginCbs.forEach((f) => { try { f(res.user); } catch (e) { console.error(e); } });
       });

@@ -266,8 +266,19 @@ function tabTheme(body) {
   body.querySelector('#kk').onchange = (e) => { try { localStorage.setItem('chatx_klipy', e.target.value.trim()); CX.toast('Đã lưu key GIF'); } catch (x) {} };
 }
 function tabAbout(body) {
-  const pcLink = '<p><a href="/wold.html?pc" style="font-weight:700">🖥️ Dùng giao diện máy tính</a></p>';
-  body.innerHTML = '<p><b class="glow-title">ChatX</b> — web chat thời gian thực: Chat World, Group riêng, chia sẻ camera / màn hình, gửi ảnh – video – âm thanh – file, bộ emoji &amp; kaomoji.</p>' + pcLink;
+  body.innerHTML = '<p><b class="glow-title">ChatX</b> — web chat thời gian thực: Chat World, Group riêng, chia sẻ camera / màn hình, gửi ảnh – video – âm thanh – file, bộ emoji &amp; kaomoji.</p>' +
+    '<h4 style="margin:16px 0 6px">💾 Dữ liệu người chơi</h4><p class="muted" style="margin:0 0 8px;font-size:.9rem">Xuất tài khoản, bạn bè và group của bạn ra file để cất giữ. Khi cần, nhập file lại để lấy lại tài khoản (kể cả khi máy chủ đã mất dữ liệu).</p>' +
+    '<div class="row"><button class="btn" id="expData">⬇️ Xuất file dữ liệu</button><button class="btn" id="impData">⬆️ Nhập file dữ liệu</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>';
+  body.querySelector('#expData').onclick = () => CX.exportData();
+  const f = body.querySelector('#impFile');
+  body.querySelector('#impData').onclick = () => f.click();
+  f.onchange = () => {
+    if (!f.files[0]) return;
+    CX.importData(f.files[0], (r) => {
+      if (r && r.success) { CX.toast('Đã nhập dữ liệu, đang tải lại…'); setTimeout(() => location.reload(), 800); }
+      else CX.toast((r && r.msg) || 'Không nhập được file', { type: 'err' });
+    });
+  };
 }
 </script>
 </body>

@@ -39,6 +39,7 @@
       <button class="btn" id="reg">➕ Tạo tài khoản</button>
       <button class="btn primary" id="login">➡️ Đăng nhập</button>
     </div>
+    <div style="text-align:center;margin-top:10px"><button class="btn sm" id="impBtn" type="button">⬆️ Nhập file dữ liệu</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
@@ -53,7 +54,7 @@
   // Đã có phiên hợp lệ thì vào thẳng menu
   const s = CX.session();
   if (s && !location.search.includes('stay')) {
-    const t = () => CX.socket.emit('auth:login', { username: s.username, password: s.password }, (r) => { if (r && r.success) location.replace('/wold.html'); else CX.clearSession(); });
+    const t = () => CX.loginOrRestore(s.username, s.password, (r) => { if (r && r.success) location.replace('/wold.html'); else CX.clearSession(); });
     CX.socket.connected ? t() : CX.socket.once('connect', t);
   }
 
@@ -61,6 +62,12 @@
     const pk = CX.avatarPicker(avatar);
     CX.modal({ title: 'Chọn logo / avatar', body: null, html: '<div id="pk"></div>', width: 520,
       actions: [{ text: 'Xong', cls: 'primary', onClick: () => { avatar = pk.get() || avatar; drawAv(); } }] }).body.querySelector('#pk').appendChild(pk.el);
+  };
+  $('#impBtn').onclick = () => $('#impFile').click();
+  $('#impFile').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    busy(true); say('Đang nhập dữ liệu…', true);
+    CX.importData(f, (r) => { if (r && r.success) { say('Thành công! Đang vào ChatX…', true); location.href = '/wold.html'; } else { say((r && r.msg) || 'Không nhập được file'); busy(false); } });
   };
   $('#eye').onclick = () => { const p = $('#p'); const h = p.type === 'password'; p.type = h ? 'text' : 'password'; $('#eye').textContent = h ? '👁️' : '🙈'; };
 
@@ -76,13 +83,13 @@
   $('#login').onclick = () => {
     const c = creds(); if (!c.username || !c.password) return say('Vui lòng nhập đủ tên và mật khẩu!');
     busy(true); say('Đang đăng nhập…', true);
-    CX.socket.emit('auth:login', c, (r) => done(r, c.username, c.password));
+    CX.loginOrRestore(c.username, c.password, (r) => done(r, c.username, c.password));
   };
   $('#reg').onclick = () => {
     const c = creds(); if (!c.username || !c.password) return say('Vui lòng nhập đủ tên và mật khẩu!');
     if (c.password.length < 3) return say('Mật khẩu tối thiểu 3 ký tự');
     busy(true); say('Đang tạo tài khoản…', true);
-    CX.socket.emit('auth:register', { ...c, avatar }, (r) => done(r, c.username, c.password));
+    CX.socket.emit('auth:register', { ...c, avatar }, (r) => { if (r && r.success) CX.saveBackup({ username: r.user.username, password: c.password, avatar: r.user.avatar, friends: [], group: null }); done(r, c.username, c.password); });
   };
   ['#u', '#p'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#login').click(); }));
 </script>
